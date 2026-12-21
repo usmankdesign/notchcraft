@@ -26,8 +26,10 @@ struct NotchGeometry: Equatable {
             closedSize = CGSize(width: max(120, width), height: topInset)
         } else {
             hasHardwareNotch = false
-            let menuBarHeight = screen.frame.maxY - screen.visibleFrame.maxY
-            closedSize = CGSize(width: 184, height: min(32, max(24, menuBarHeight)))
+            // Match the menu bar so the virtual notch reads as part of the screen edge.
+            let reserved = screen.frame.maxY - screen.visibleFrame.maxY
+            let menuBarHeight = reserved > 0 ? reserved : (NSApp.mainMenu?.menuBarHeight ?? 24)
+            closedSize = CGSize(width: 200, height: min(44, max(22, menuBarHeight)))
         }
     }
 

@@ -25,6 +25,17 @@ final class NotchPanel: NSPanel {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    /// AppKit normally pushes windows below the menu bar. The notch has to sit flush with the top edge.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect
+    }
+
+    /// Pins the panel to the top centre of a screen, ignoring the menu bar.
+    func pin(to frame: NSRect) {
+        setFrame(frame, display: true)
+        setFrameOrigin(frame.origin)
+    }
 }
 
 /// Lets the first click on a button work even though Lintel never becomes the active app.
@@ -56,6 +67,7 @@ final class NotchController {
         host.frame = CGRect(origin: .zero, size: geometry.windowSize)
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
+        panel.pin(to: geometry.rectOnScreen(size: geometry.windowSize))
         panel.orderFrontRegardless()
 
         vm.openHandler = { [weak self] tab in self?.open(tab: tab) }
