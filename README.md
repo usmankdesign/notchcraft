@@ -2,7 +2,7 @@
 
 # Notchcraft
 
-**The top of your Mac, put to work.** Notchcraft is a free, open-source notch app for macOS. Move the pointer to the top of the screen and the notch opens into a small command strip: now playing, your next meeting, a file shelf, coding-agent approvals, focus sessions and clipboard history.
+**The top of your Mac, put to work.** Notchcraft is a free, open-source notch app for macOS. Move the pointer to the top of the screen and the notch opens into a small command strip, styled like iOS.
 
 Native SwiftUI and AppKit, no Electron, no account, no analytics. MIT licensed.
 
@@ -10,20 +10,28 @@ Native SwiftUI and AppKit, no Electron, no account, no analytics. MIT licensed.
 
 | Panel | What it does |
 |---|---|
-| **Playing** | Track, artwork, scrubbing and controls for Music and Spotify. While music plays, the closed notch shows the artwork and a level meter. |
-| **Up next** | Your next events from the calendars on this Mac. One-click **Join** for Zoom, Meet, Teams, Webex, Whereby and Jitsi. Five minutes before an event, the closed notch shows a countdown. |
-| **Shelf** | Drop files on the notch to park them. Drag them back out into any app, Quick Look, AirDrop, copy or reveal them. The shelf is kept across relaunches, and items follow files you move or rename. |
-| **Agent** | A local approval server for coding agents. Claude Code (through a hook) or any script (through `notchcraft-ask`) asks; you press **Allow** (⌘↩) or **Deny** (⌘⌫) in the notch. |
-| **Focus** | A focus timer that keeps its countdown in the closed notch and can run a Shortcut when a session starts and ends, for example to switch a Focus mode on. |
-| **Clipboard** | The last 30 bits of text you copied, kept in memory only. Items that password managers mark as concealed are skipped. |
+| **Home** | Widgets at a glance: now playing, next event, Pomodoro, and counts for the shelf, to-dos and waiting agents. |
+| **Now Playing** | Artwork, scrubbing and controls for Music and Spotify. Artwork and a level meter sit beside the camera while music plays. |
+| **Up Next** | Your next events, with one-click **Join** for Zoom, Meet, Teams, Webex, Whereby and Jitsi. A countdown shows in the closed notch five minutes before. |
+| **Shelf** | Drop files on the notch to park them, then drag them out into any app. While you drag, the notch shows drop targets for Shelf, AirDrop and Compress. Pin files to keep them, or let unpinned ones expire. |
+| **Converter** | Right-click a shelf file to convert it: images to PNG, JPEG, HEIC, TIFF or PDF; video to MP4 or M4A; zip and unzip. Combine all shelf images into one PDF. |
+| **Agents** | Approve or deny Claude Code tool calls from the notch (⌘↩ / ⌘⌫). Notices when Claude Code or Codex finishes a task. Any script can ask with `notchcraft-ask` or post a notice with `notchcraft-notify`. |
+| **Timers** | A Pomodoro timer with short and long breaks, plus any number of quick timers side by side. Both count down in the closed notch. |
+| **Notes** | Notes and to-dos, saved on this Mac. |
+| **Mirror** | Your camera as a mirror before a call. The camera turns off when you leave the panel. |
+| **Launcher** | Pinned apps, Shortcuts and website links, one click away. |
+| **Clipboard** | The last 50 bits of text you copied, searchable and pinnable, in memory only. Password-manager items are skipped. |
 
-What makes it more than a notch skin:
+Live activities in the closed notch, iOS style: volume and brightness levels, charging and low battery, music, meetings, timers, agent requests, file drops, and notices from your scripts.
 
-- **Context modes.** When the notch opens, it goes to the panel that suits the app in front: Figma opens the shelf, Zoom opens Up next, your terminal or editor opens the agent desk. You can change the rules.
-- **Any display.** Macs and monitors without a notch get a slim virtual one. You can also turn Notchcraft on for every display.
-- **Keyboard first.** ⌥ Space opens or closes the notch from anywhere. Agent approvals have their own key shortcuts, and Esc closes the notch.
-- **Smart drops.** Start dragging a file anywhere and the notch widens to catch it.
-- **Live activities.** The closed notch shows the most important thing going on, in this order: an agent waiting, a focus session, a meeting about to start, music.
+What sets it apart:
+
+- **Context modes.** The notch opens on the panel that suits the app in front: Figma opens the shelf, Zoom opens Up Next, your terminal opens Agents.
+- **Any display.** Macs and monitors without a notch get a virtual one, flush with the menu bar.
+- **Keyboard and trackpad.** ⌥ Space opens the notch from anywhere, two-finger swipes move between panels, Esc closes it.
+- **Black or Glass.** Choose a solid black notch or a frosted-glass one, in three sizes.
+- **A local API.** `POST /v1/notify` lets builds, deploys and cron jobs show a notice in your notch.
+- **Private by design.** No account, no analytics, nothing leaves your Mac.
 
 ## Requirements
 
@@ -49,7 +57,8 @@ Notchcraft asks for each permission only when you first use the feature that nee
 
 | Permission | Used for |
 |---|---|
-| Calendars (full access) | Up next. Read on device, never sent anywhere. |
+| Calendars (full access) | Up Next. Read on device, never sent anywhere. |
+| Camera | Mirror, only while that panel is open. |
 | Automation: Music, Spotify | Controls, artwork and the play position. Track changes come from public system notifications and need no permission. |
 
 Notchcraft does not need Accessibility or Screen Recording. Following the pointer across apps uses ordinary mouse-move monitoring.
