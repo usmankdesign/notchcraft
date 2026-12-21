@@ -1,0 +1,12 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|WebFetch",
+        "hooks": [
+          { "type": "command", "command": "~/.lintel/bin/lintel-claude-hook", "timeout": 180 }
+        ]
+      }
+    ]
+  }
+}

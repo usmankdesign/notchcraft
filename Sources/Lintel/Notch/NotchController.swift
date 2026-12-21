@@ -1,0 +1,260 @@
+import AppKit
+import SwiftUI
+
+/// A borderless panel that floats above the menu bar on every Space, including full-screen apps.
+final class NotchPanel: NSPanel {
+    init(frame: CGRect) {
+        super.init(
+            contentRect: frame,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        isMovable = false
+        isReleasedWhenClosed = false
+        hidesOnDeactivate = false
+        isFloatingPanel = true
+        becomesKeyOnlyIfNeeded = true
+        ignoresMouseEvents = true
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+/// Lets the first click on a button work even though Lintel never becomes the active app.
+final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Runs the notch on one display: positions the panel, opens and closes it on hover,
+/// and lets clicks through to the menu bar whenever the pointer is elsewhere.
+@MainActor
+final class NotchController {
+    let screen: NSScreen
+    let vm: NotchViewModel
+
+    private let services: Services
+    private let panel: NotchPanel
+    private var openTask: Task<Void, Never>?
+    private var closeTask: Task<Void, Never>?
+
+    init(screen: NSScreen, services: Services) {
+        self.screen = screen
+        self.services = services
+        let geometry = NotchGeometry(screen: screen)
+        vm = NotchViewModel(geometry: geometry, services: services)
+        panel = NotchPanel(frame: geometry.rectOnScreen(size: geometry.windowSize))
+
+        let host = FirstClickHostingView(rootView: NotchContainerView(services: services, vm: vm))
+        host.sizingOptions = []
+        host.frame = CGRect(origin: .zero, size: geometry.windowSize)
+        host.autoresizingMask = [.width, .height]
+        panel.contentView = host
+        panel.orderFrontRegardless()
+
+        vm.openHandler = { [weak self] tab in self?.open(tab: tab) }
+        vm.closeHandler = { [weak self] in self?.close() }
+    }
+
+    func tearDown() {
+        openTask?.cancel()
+        closeTask?.cancel()
+        panel.orderOut(nil)
+        panel.close()
+    }
+
+    // MARK: Pointer
+
+    func handleMouse(at point: NSPoint, fileDragging: Bool) {
+        let dragging = fileDragging && screen.frame.contains(point)
+        if vm.isFileDragging != dragging {
+            withAnimation(vm.animation) { vm.isFileDragging = dragging }
+        }
+
+        let inside = hitRect().contains(point)
+        panel.ignoresMouseEvents = !(vm.isOpen || inside)
+
+        if inside {
+            cancelClose()
+            guard !vm.isOpen, openTask == nil, services.settings.openOnHover || dragging else { return }
+            let delay = dragging ? 0.05 : services.settings.hoverDelay
+            openTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard let self, !Task.isCancelled else { return }
+                self.openTask = nil
+                if self.hitRect().contains(NSEvent.mouseLocation) {
+                    self.open(tab: dragging ? .shelf : nil)
+                }
+            }
+        } else {
+            openTask?.cancel()
+            openTask = nil
+            guard vm.isOpen, !vm.isPinned, closeTask == nil else { return }
+            closeTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(320))
+                guard let self, !Task.isCancelled else { return }
+                self.closeTask = nil
+                if !self.vm.isPinned && !self.hitRect().contains(NSEvent.mouseLocation) {
+                    self.close()
+                }
+            }
+        }
+    }
+
+    /// Where the pointer counts as "on the notch", in screen coordinates.
+    private func hitRect() -> CGRect {
+        let geometry = vm.geometry
+        if vm.isOpen {
+            return geometry.rectOnScreen(size: geometry.openSize).insetBy(dx: -12, dy: -12)
+        }
+        var size = vm.closedSize
+        if vm.isFileDragging {
+            size.width += 160
+            size.height += 60
+        }
+        size.width = max(size.width, 200) + 16
+        size.height = max(size.height, 8) + 4
+        return geometry.rectOnScreen(size: size)
+    }
+
+    private func cancelClose() {
+        closeTask?.cancel()
+        closeTask = nil
+    }
+
+    // MARK: Open and close
+
+    func open(tab: NotchTab? = nil, pin: Bool = false) {
+        if let tab {
+            vm.tab = tab
+        } else if !vm.isOpen {
+            if let contextual = services.contextTab() {
+                vm.tab = contextual
+            } else if !services.settings.tabs.contains(vm.tab) {
+                vm.tab = services.settings.tabs.first ?? .media
+            }
+        }
+        if pin { vm.isPinned = true }
+        cancelClose()
+        guard !vm.isOpen else { return }
+        panel.ignoresMouseEvents = false
+        withAnimation(vm.animation) { vm.isOpen = true }
+        if services.settings.hapticsEnabled {
+            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+        }
+    }
+
+    func close() {
+        cancelClose()
+        openTask?.cancel()
+        openTask = nil
+        vm.pinnedByAgent = false
+        withAnimation(vm.animation) {
+            vm.isOpen = false
+            vm.isPinned = false
+        }
+        panel.ignoresMouseEvents = !hitRect().contains(NSEvent.mouseLocation)
+    }
+
+    func toggleFromKeyboard() {
+        if vm.isOpen {
+            close()
+        } else {
+            open(pin: true)
+            panel.makeKey()
+        }
+    }
+
+    /// Opens a panel without the pointer, then tucks back in unless the user moves onto it.
+    func present(tab: NotchTab, autoCloseAfter seconds: Double? = nil) {
+        open(tab: tab)
+        guard let seconds else { return }
+        closeTask?.cancel()
+        closeTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard let self, !Task.isCancelled else { return }
+            self.closeTask = nil
+            if !self.vm.isPinned && !self.hitRect().contains(NSEvent.mouseLocation) {
+                self.close()
+            }
+        }
+    }
+
+    func presentAgentRequest() {
+        NSSound(named: "Tink")?.play()
+        guard services.settings.openOnAgentRequest else { return }
+        let wasPinned = vm.isPinned
+        open(tab: .agent, pin: true)
+        if !wasPinned { vm.pinnedByAgent = true }
+        panel.makeKey()
+    }
+
+    func releaseAgentPin() {
+        guard vm.pinnedByAgent else { return }
+        vm.pinnedByAgent = false
+        vm.isPinned = false
+        if !hitRect().contains(NSEvent.mouseLocation) {
+            close()
+        }
+    }
+}
+
+/// Tracks the pointer across all apps and notices when a file drag is under way.
+/// Mouse-move monitoring needs no special permission.
+@MainActor
+final class MouseTracker {
+    var onUpdate: ((NSPoint, Bool) -> Void)?
+
+    private var monitors: [Any] = []
+    private var dragPasteboardCount = NSPasteboard(name: .drag).changeCount
+    private var isFileDragging = false
+
+    func start() {
+        let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp]
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            let type = event.type
+            MainActor.assumeIsolated { self?.handle(type) }
+        }) {
+            monitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            let type = event.type
+            MainActor.assumeIsolated { self?.handle(type) }
+            return event
+        }) {
+            monitors.append(local)
+        }
+    }
+
+    func stop() {
+        monitors.forEach { NSEvent.removeMonitor($0) }
+        monitors.removeAll()
+    }
+
+    private func handle(_ type: NSEvent.EventType) {
+        switch type {
+        case .leftMouseDown:
+            dragPasteboardCount = NSPasteboard(name: .drag).changeCount
+        case .leftMouseUp, .mouseMoved:
+            isFileDragging = false
+        case .leftMouseDragged:
+            if !isFileDragging {
+                let pasteboard = NSPasteboard(name: .drag)
+                if pasteboard.changeCount != dragPasteboardCount,
+                   pasteboard.types?.contains(.fileURL) == true {
+                    isFileDragging = true
+                }
+            }
+        default:
+            break
+        }
+        if NSEvent.pressedMouseButtons == 0 { isFileDragging = false }
+        onUpdate?(NSEvent.mouseLocation, isFileDragging)
+    }
+}
