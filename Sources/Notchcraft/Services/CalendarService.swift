@@ -52,7 +52,7 @@ final class CalendarService: ObservableObject {
             do {
                 _ = try await self.store.requestFullAccessToEvents()
             } catch {
-                NSLog("Lintel calendar access failed: \(error)")
+                NSLog("Notchcraft calendar access failed: \(error)")
             }
             self.refresh()
         }

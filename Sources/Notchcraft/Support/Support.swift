@@ -8,14 +8,14 @@ import SwiftUI
 enum AppPaths {
     static var support: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let dir = base.appendingPathComponent("Lintel", isDirectory: true)
+        let dir = base.appendingPathComponent("Notchcraft", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
 
     static var cliDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent(".lintel/bin", isDirectory: true)
+            .appendingPathComponent(".notchcraft/bin", isDirectory: true)
     }
 }
 
@@ -30,7 +30,7 @@ enum AppleScript {
         var error: NSDictionary?
         let result = script.executeAndReturnError(&error)
         if let error {
-            NSLog("Lintel AppleScript error: \(error)")
+            NSLog("Notchcraft AppleScript error: \(error)")
             return nil
         }
         return result
@@ -52,7 +52,7 @@ enum ShortcutsRunner {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
             process.arguments = ["run", trimmed]
-            do { try process.run() } catch { NSLog("Lintel could not run Shortcut \(trimmed): \(error)") }
+            do { try process.run() } catch { NSLog("Notchcraft could not run Shortcut \(trimmed): \(error)") }
         }
     }
 }
@@ -70,7 +70,7 @@ enum HotKeyCenter {
         let hotKeyID = EventHotKeyID(signature: OSType(0x4C4E_544C), id: id) // "LNTL"
         let status = RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &ref)
         if status != noErr {
-            NSLog("Lintel could not register hotkey (\(status)); another app may be using it.")
+            NSLog("Notchcraft could not register hotkey (\(status)); another app may be using it.")
             return nil
         }
         return ref

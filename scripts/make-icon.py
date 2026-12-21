@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the Lintel app icon and writes Resources/AppIcon.icns and docs/icon.png.
+"""Draws the Notchcraft app icon and writes Resources/AppIcon.icns and docs/icon.png.
 
 Follows the macOS icon grid: an 824 pt body on a 1024 pt canvas with a soft drop shadow.
 Needs: pip install cairocffi pillow

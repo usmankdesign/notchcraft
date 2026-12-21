@@ -38,7 +38,7 @@ final class NotchPanel: NSPanel {
     }
 }
 
-/// Lets the first click on a button work even though Lintel never becomes the active app.
+/// Lets the first click on a button work even though Notchcraft never becomes the active app.
 final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -54,6 +54,9 @@ final class NotchController {
     private let panel: NotchPanel
     private var openTask: Task<Void, Never>?
     private var closeTask: Task<Void, Never>?
+    private var scrollMonitor: Any?
+    private var swipeAccumulator: CGFloat = 0
+    private var swipeConsumed = false
 
     init(screen: NSScreen, services: Services) {
         self.screen = screen
@@ -72,9 +75,47 @@ final class NotchController {
 
         vm.openHandler = { [weak self] tab in self?.open(tab: tab) }
         vm.closeHandler = { [weak self] in self?.close() }
+
+        // Two-finger swipes left and right on the open notch move between panels.
+        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            let dx = event.scrollingDeltaX
+            let dy = event.scrollingDeltaY
+            let phase = event.phase
+            let precise = event.hasPreciseScrollingDeltas
+            let consumed = MainActor.assumeIsolated {
+                self?.handleSwipe(dx: dx, dy: dy, phase: phase, precise: precise) ?? false
+            }
+            return consumed ? nil : event
+        }
+    }
+
+    private func handleSwipe(dx: CGFloat, dy: CGFloat, phase: NSEvent.Phase, precise: Bool) -> Bool {
+        guard vm.isOpen, precise, services.settings.swipeBetweenTabs,
+              vm.tab != .shelf, vm.tab != .clipboard, vm.tab != .notes,
+              hitRect().contains(NSEvent.mouseLocation)
+        else { return false }
+        if phase.contains(.began) {
+            swipeAccumulator = 0
+            swipeConsumed = false
+        }
+        guard abs(dx) > abs(dy) * 1.4 || abs(swipeAccumulator) > 0 else { return false }
+        swipeAccumulator += dx
+        if !swipeConsumed && abs(swipeAccumulator) > 60 {
+            swipeConsumed = true
+            vm.selectTab(offset: swipeAccumulator < 0 ? 1 : -1)
+            if services.settings.hapticsEnabled {
+                NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+            }
+        }
+        if phase.contains(.ended) || phase.contains(.cancelled) {
+            swipeAccumulator = 0
+            swipeConsumed = false
+        }
+        return true
     }
 
     func tearDown() {
+        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
         openTask?.cancel()
         closeTask?.cancel()
         panel.orderOut(nil)
@@ -127,7 +168,7 @@ final class NotchController {
     private func hitRect() -> CGRect {
         let geometry = vm.geometry
         if vm.isOpen {
-            return geometry.rectOnScreen(size: geometry.openSize).insetBy(dx: -12, dy: -12)
+            return geometry.rectOnScreen(size: vm.openSize).insetBy(dx: -12, dy: -12)
         }
         var size = vm.closedSize
         if vm.isFileDragging {

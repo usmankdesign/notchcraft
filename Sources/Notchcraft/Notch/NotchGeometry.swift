@@ -33,16 +33,17 @@ struct NotchGeometry: Equatable {
         }
     }
 
-    var openSize: CGSize {
+    func openSize(scale: CGFloat) -> CGSize {
         CGSize(
-            width: Self.openContentWidth + Self.openTopRadius * 2,
-            height: max(Self.openContentHeight, closedSize.height + 176)
+            width: (Self.openContentWidth * scale).rounded() + Self.openTopRadius * 2,
+            height: max((Self.openContentHeight * scale).rounded(), closedSize.height + 176)
         )
     }
 
-    /// The panel is sized for the open notch plus room for its shadow.
+    /// The panel is sized for the largest open notch plus room for its shadow.
     var windowSize: CGSize {
-        CGSize(width: openSize.width + 80, height: openSize.height + 50)
+        let largest = openSize(scale: NotchSize.large.scale)
+        return CGSize(width: largest.width + 80, height: largest.height + 50)
     }
 
     /// A rect of the given size, centred horizontally and touching the top edge of the screen.

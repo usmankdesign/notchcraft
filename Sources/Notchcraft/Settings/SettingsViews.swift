@@ -17,12 +17,13 @@ final class SettingsWindowController {
                 .environmentObject(services.settings)
                 .environmentObject(services.agents)
                 .environmentObject(services.focus)
+                .environmentObject(services.launch)
             let controller = NSHostingController(rootView: root)
             let window = NSWindow(contentViewController: controller)
-            window.title = "Lintel Settings"
+            window.title = "Notchcraft Settings"
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 620, height: 500))
+            window.setContentSize(NSSize(width: 660, height: 560))
             window.center()
             self.window = window
         }
@@ -37,10 +38,11 @@ struct SettingsView: View {
             GeneralSettingsView().tabItem { Label("General", systemImage: "gearshape") }
             PanelsSettingsView().tabItem { Label("Panels", systemImage: "square.grid.2x2") }
             AgentSettingsView().tabItem { Label("Agents", systemImage: "terminal") }
-            FocusSettingsView().tabItem { Label("Focus", systemImage: "timer") }
+            FocusSettingsView().tabItem { Label("Timers", systemImage: "timer") }
+            LauncherSettingsView().tabItem { Label("Launcher", systemImage: "square.stack.3d.up") }
             AboutView().tabItem { Label("About", systemImage: "info.circle") }
         }
-        .frame(width: 620, height: 500)
+        .frame(width: 660, height: 560)
     }
 }
 
@@ -65,9 +67,20 @@ struct GeneralSettingsView: View {
                 }
                 LabeledContent("Keyboard shortcut", value: "⌥ Space")
             }
+            Section("Appearance") {
+                Picker("Open notch", selection: $settings.style) {
+                    ForEach(NotchStyle.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Picker("Size", selection: $settings.size) {
+                    ForEach(NotchSize.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Toggle("Swipe with two fingers to move between panels", isOn: $settings.swipeBetweenTabs)
+            }
             Section("Displays") {
                 Toggle("Draw a notch on displays that don't have one", isOn: $settings.showVirtualNotch)
-                Toggle("Show Lintel on every display", isOn: $settings.showOnAllDisplays)
+                Toggle("Show Notchcraft on every display", isOn: $settings.showOnAllDisplays)
             }
             Section("General") {
                 Toggle("Launch at login", isOn: Binding(
@@ -77,7 +90,7 @@ struct GeneralSettingsView: View {
                             try settings.setLaunchAtLogin(enabled)
                             loginError = nil
                         } catch {
-                            loginError = "Couldn't change this: \(error.localizedDescription). Run Lintel from its .app bundle."
+                            loginError = "Couldn't change this: \(error.localizedDescription). Run Notchcraft from its .app bundle."
                         }
                     }
                 ))
@@ -86,7 +99,13 @@ struct GeneralSettingsView: View {
                 }
                 Toggle("Haptic feedback when the notch opens", isOn: $settings.hapticsEnabled)
                 Toggle("Keep clipboard history (in memory only)", isOn: $settings.clipboardEnabled)
-                Stepper("Shelf holds up to \(settings.shelfLimit) files", value: $settings.shelfLimit, in: 5...60, step: 5)
+                Stepper("Shelf holds up to \(settings.shelfLimit) files", value: $settings.shelfLimit, in: 5...100, step: 5)
+                Picker("Remove unpinned shelf files after", selection: $settings.shelfExpiryHours) {
+                    Text("Never").tag(0)
+                    Text("1 hour").tag(1)
+                    Text("1 day").tag(24)
+                    Text("1 week").tag(168)
+                }
             }
         }
         .formStyle(.grouped)
@@ -123,6 +142,19 @@ struct PanelsSettingsView: View {
                 Text("Panels, in order")
             } footer: {
                 Text("At least one panel stays on.")
+            }
+
+            Section {
+                Toggle("Volume", isOn: $settings.volumeHUDEnabled)
+                Toggle("Brightness", isOn: $settings.brightnessHUDEnabled)
+                Toggle("Charging and low battery", isOn: $settings.batteryActivityEnabled)
+                Toggle("Music playing", isOn: $settings.mediaActivityEnabled)
+                Toggle("Meeting about to start", isOn: $settings.meetingActivityEnabled)
+                Toggle("Agent finished a task", isOn: $settings.agentDoneNotices)
+            } header: {
+                Text("Live activities in the closed notch")
+            } footer: {
+                Text("Agent requests, timers and file drops always show.")
             }
 
             Section {
@@ -223,7 +255,7 @@ struct AgentSettingsView: View {
             }
 
             Section("Command-line tools") {
-                Text("Installs lintel-ask and lintel-claude-hook in ~/.lintel/bin.")
+                Text("Installs notchcraft-ask and notchcraft-claude-hook in ~/.notchcraft/bin.")
                     .foregroundStyle(.secondary)
                 HStack {
                     Button("Install tools") {
@@ -244,7 +276,7 @@ struct AgentSettingsView: View {
             }
 
             Section("Claude Code") {
-                Text("Add this to ~/.claude/settings.json. If Lintel isn't running, Claude Code asks in the terminal as usual.")
+                Text("Add this to ~/.claude/settings.json. If Notchcraft isn't running, Claude Code asks in the terminal as usual.")
                     .foregroundStyle(.secondary)
                 Text(CLIInstaller.claudeSettingsSnippet)
                     .font(.system(size: 11, design: .monospaced))
@@ -255,6 +287,27 @@ struct AgentSettingsView: View {
                 Button(copied == "snippet" ? "Copied" : "Copy snippet") {
                     copy(CLIInstaller.claudeSettingsSnippet, tag: "snippet")
                 }
+            }
+
+            Section("Codex") {
+                Text("Codex can't ask for approval through a hook yet, so Notchcraft tells you when a Codex task finishes. Add this line to ~/.codex/config.toml:")
+                    .foregroundStyle(.secondary)
+                Text(CLIInstaller.codexConfigSnippet)
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled)
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
+                Button(copied == "codex" ? "Copied" : "Copy line") { copy(CLIInstaller.codexConfigSnippet, tag: "codex") }
+            }
+
+            Section("Notices from any script") {
+                Text(CLIInstaller.notifyExample)
+                    .font(.system(size: 11, design: .monospaced))
+                    .textSelection(.enabled)
+                Text("Shows a short notice in the closed notch. Good for builds, deploys and long scripts.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Security") {
@@ -270,7 +323,7 @@ struct AgentSettingsView: View {
                     Button(copied == "token" ? "Copied" : "Copy") { copy(agents.token, tag: "token") }
                     Button("Regenerate") { agents.regenerateToken() }
                 }
-                Text("Lintel only listens on 127.0.0.1, refuses requests from web pages, and every request must carry this token.")
+                Text("Notchcraft only listens on 127.0.0.1, refuses requests from web pages, and every request must carry this token.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -308,13 +361,17 @@ struct FocusSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Sessions") {
-                Stepper("Session length: \(settings.focusMinutes) minutes", value: $settings.focusMinutes, in: 5...180, step: 5)
-                    .disabled(focus.isRunning || focus.isPaused)
+            Section("Pomodoro") {
+                Stepper("Focus: \(settings.focusMinutes) minutes", value: $settings.focusMinutes, in: 5...180, step: 5)
+                Stepper("Short break: \(settings.shortBreakMinutes) minutes", value: $settings.shortBreakMinutes, in: 1...30)
+                Stepper("Long break: \(settings.longBreakMinutes) minutes", value: $settings.longBreakMinutes, in: 5...60, step: 5)
+                Stepper("Long break after every \(settings.longBreakEvery) sessions", value: $settings.longBreakEvery, in: 2...8)
+                Toggle("Start the next phase automatically", isOn: $settings.pomodoroAutoAdvance)
             }
+            .disabled(focus.isActive)
             Section {
-                TextField("When a session starts", text: $settings.focusStartShortcut, prompt: Text("Shortcut name, e.g. Focus On"))
-                TextField("When a session ends", text: $settings.focusEndShortcut, prompt: Text("Shortcut name, e.g. Focus Off"))
+                TextField("When a focus session starts", text: $settings.focusStartShortcut, prompt: Text("Shortcut name, e.g. Focus On"))
+                TextField("When a focus session ends", text: $settings.focusEndShortcut, prompt: Text("Shortcut name, e.g. Focus Off"))
             } header: {
                 Text("Run Shortcuts")
             } footer: {
@@ -322,6 +379,89 @@ struct FocusSettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+// MARK: - Launcher
+
+struct LauncherSettingsView: View {
+    @EnvironmentObject private var launch: LaunchStore
+    @State private var linkTitle = ""
+    @State private var linkURL = ""
+
+    var body: some View {
+        Form {
+            Section("Apps") {
+                ForEach(launch.apps) { app in
+                    HStack {
+                        Image(nsImage: launch.icon(for: app)).resizable().frame(width: 20, height: 20)
+                        Text(app.name)
+                        Spacer()
+                        Button(role: .destructive) { launch.apps.removeAll { $0.id == app.id } } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Remove \(app.name)")
+                    }
+                }
+                Button("Add App…", action: addApp)
+            }
+
+            Section {
+                if launch.availableShortcuts.isEmpty {
+                    Text(launch.isLoadingShortcuts ? "Loading…" : "No Shortcuts found.").foregroundStyle(.secondary)
+                }
+                ForEach(launch.availableShortcuts, id: \.self) { name in
+                    Toggle(name, isOn: Binding(
+                        get: { launch.pinnedShortcuts.contains(name) },
+                        set: { _ in launch.togglePinned(shortcut: name) }
+                    ))
+                }
+                Button("Reload Shortcuts") { launch.refreshShortcuts() }
+            } header: {
+                Text("Shortcuts")
+            } footer: {
+                Text("Pinned Shortcuts show in the Launcher. With none pinned, it shows your first twelve.")
+            }
+
+            Section("Links") {
+                ForEach(launch.links) { link in
+                    HStack {
+                        Text(link.title)
+                        Text(link.url).foregroundStyle(.secondary).lineLimit(1)
+                        Spacer()
+                        Button(role: .destructive) { launch.links.removeAll { $0.id == link.id } } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Remove \(link.title)")
+                    }
+                }
+                HStack {
+                    TextField("Name", text: $linkTitle).frame(width: 140)
+                    TextField("Address", text: $linkURL)
+                    Button("Add") {
+                        let title = linkTitle.trimmingCharacters(in: .whitespaces)
+                        let url = linkURL.trimmingCharacters(in: .whitespaces)
+                        guard !url.isEmpty else { return }
+                        launch.links.append(WebLink(title: title.isEmpty ? url : title, url: url))
+                        linkTitle = ""
+                        linkURL = ""
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func addApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        guard panel.runModal() == .OK else { return }
+        panel.urls.forEach { launch.addApp(at: $0) }
     }
 }
 
@@ -344,13 +484,13 @@ struct AboutView: View {
                 .resizable()
                 .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
-            Text("Lintel").font(.system(size: 26, weight: .bold))
+            Text("Notchcraft").font(.system(size: 26, weight: .bold))
             Text(version).foregroundStyle(.secondary)
             Text("The top of your Mac, put to work. Free and open source under the MIT License.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 360)
-            Text("Lintel is an independent project and isn't affiliated with Apple or any other notch app.")
+            Text("Notchcraft is an independent project and isn't affiliated with Apple or any other notch app.")
                 .font(.caption)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.tertiary)

@@ -1,8 +1,8 @@
-# Claude Code + Lintel
+# Claude Code + Notchcraft
 
 Approve Claude Code's tool calls from the notch instead of switching to the terminal.
 
-1. Open Lintel, then **Settings › Agents › Install tools**. This writes `~/.lintel/bin/lintel-claude-hook`.
+1. Open Notchcraft, then **Settings › Agents › Install tools**. This writes `~/.notchcraft/bin/notchcraft-claude-hook`.
 2. Copy `settings.example.json` into `~/.claude/settings.json`, or merge its `hooks` block into the one you already have.
 3. Start Claude Code. When it wants to run a matching tool, the notch opens on the Agent panel with the command.
 
@@ -12,8 +12,8 @@ Approve Claude Code's tool calls from the notch instead of switching to the term
 | Deny (⌘⌫) | `permissionDecision: "deny"` |
 | Nothing before the timeout | `permissionDecision: "ask"`, so Claude Code asks in the terminal |
 
-If Lintel isn't running, the hook prints nothing and Claude Code behaves as if the hook weren't there.
+If Notchcraft isn't running, the hook prints nothing and Claude Code behaves as if the hook weren't there.
 
-The hook's input and output follow the PreToolUse hook format in Claude Code's documentation. If that format changes, update `ClaudeCodeHook` in `Sources/Lintel/Services/AgentServer.swift`.
+The hook's input and output follow the PreToolUse hook format in Claude Code's documentation. If that format changes, update `ClaudeCodeHook` in `Sources/Notchcraft/Services/AgentServer.swift`.
 
 Change `matcher` to choose which tools ask. `Bash` alone is a good start; `.*` asks for everything.

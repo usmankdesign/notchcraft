@@ -30,10 +30,12 @@ struct AgentHistoryEntry: Identifiable {
 /// Endpoints:
 /// - `GET  /v1/health` — no token needed.
 /// - `POST /v1/ask` — `{"title", "detail", "source", "cwd", "timeout"}` → `{"decision": "allow" | "deny" | "timeout"}`.
-/// - `POST /v1/hooks/claude-code` — the raw Claude Code PreToolUse hook input → hook output JSON.
+/// - `POST /v1/hooks/claude-code` — Claude Code hook input. PreToolUse waits for a decision; Stop and Notification show a notice.
+/// - `POST /v1/hooks/codex` — the JSON Codex passes to its `notify` program; shows a notice.
+/// - `POST /v1/notify` — `{"title", "detail", "symbol"}` shows a notice in the notch.
 ///
 /// The connection stays open until you decide. Every request except health needs
-/// `Authorization: Bearer <token>`, read from `~/Library/Application Support/Lintel/agent-token`.
+/// `Authorization: Bearer <token>`, read from `~/Library/Application Support/Notchcraft/agent-token`.
 @MainActor
 final class AgentServer: ObservableObject {
     @Published private(set) var queue: [AgentRequest] = []
@@ -44,6 +46,8 @@ final class AgentServer: ObservableObject {
 
     var onNewRequest: ((AgentRequest) -> Void)?
     var onQueueEmptied: (() -> Void)?
+    /// Shows a short notice in the notch: title, detail, SF Symbol name.
+    var onNotice: ((String, String?, String) -> Void)?
 
     private let settings: SettingsStore
     private var listener: NWListener?
@@ -169,7 +173,7 @@ final class AgentServer: ObservableObject {
         }
 
         if request.method == "GET" && request.path == "/v1/health" {
-            http.respond(200, ["ok": true, "app": "Lintel"])
+            http.respond(200, ["ok": true, "app": "Notchcraft"])
             return
         }
 
@@ -209,6 +213,15 @@ final class AgentServer: ObservableObject {
             }
             let event = body["hook_event_name"] as? String ?? "PreToolUse"
             guard event == "PreToolUse" else {
+                let project = (body["cwd"] as? String).map { URL(fileURLWithPath: $0).lastPathComponent }
+                switch event {
+                case "Stop" where settings.agentDoneNotices:
+                    onNotice?("Claude Code is done", project, "checkmark.circle.fill")
+                case "Notification":
+                    onNotice?("Claude Code", body["message"] as? String ?? project, "bubble.left.fill")
+                default:
+                    break
+                }
                 http.respond(200, [:])
                 return
             }
@@ -216,6 +229,24 @@ final class AgentServer: ObservableObject {
             enqueue(agentRequest, on: http, timeout: Double(settings.agentTimeout)) { decision in
                 http.respond(200, ClaudeCodeHook.response(for: decision))
             }
+
+        case "/v1/hooks/codex":
+            // Codex calls its `notify` program with a JSON payload when a turn finishes.
+            let body = request.jsonObject ?? [:]
+            if (body["type"] as? String) == "agent-turn-complete", settings.agentDoneNotices {
+                let message = (body["last-assistant-message"] as? String).map { String($0.prefix(140)) }
+                onNotice?("Codex is done", message, "checkmark.circle.fill")
+            }
+            http.respond(200, ["ok": true])
+
+        case "/v1/notify":
+            // Anything can show a notice: build scripts, cron jobs, other agents.
+            guard let body = request.jsonObject, let title = body["title"] as? String, !title.isEmpty else {
+                http.respond(400, ["error": "title is required"])
+                return
+            }
+            onNotice?(String(title.prefix(80)), (body["detail"] as? String).map { String($0.prefix(160)) }, body["symbol"] as? String ?? "bell.fill")
+            http.respond(200, ["ok": true])
 
         default:
             http.respond(404, ["error": "not found"])
@@ -242,8 +273,8 @@ final class AgentServer: ObservableObject {
 
 // MARK: - Claude Code
 
-/// Maps Claude Code's PreToolUse hook to a Lintel request and back.
-/// If you don't answer in time, Lintel replies "ask", so Claude Code falls back to its own prompt.
+/// Maps Claude Code's PreToolUse hook to a Notchcraft request and back.
+/// If you don't answer in time, Notchcraft replies "ask", so Claude Code falls back to its own prompt.
 enum ClaudeCodeHook {
     static func request(from body: [String: Any]) -> AgentRequest {
         let tool = body["tool_name"] as? String ?? "Tool"
@@ -275,9 +306,9 @@ enum ClaudeCodeHook {
 
     static func response(for decision: AgentDecision) -> [String: Any] {
         let (value, reason): (String, String) = switch decision {
-        case .allow: ("allow", "Approved in Lintel")
-        case .deny: ("deny", "Denied in Lintel")
-        case .timeout: ("ask", "No answer in Lintel, asking in the terminal")
+        case .allow: ("allow", "Approved in Notchcraft")
+        case .deny: ("deny", "Denied in Notchcraft")
+        case .timeout: ("ask", "No answer in Notchcraft, asking in the terminal")
         }
         return [
             "hookSpecificOutput": [

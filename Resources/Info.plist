@@ -5,15 +5,15 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleExecutable</key>
-    <string>Lintel</string>
+    <string>Notchcraft</string>
     <key>CFBundleIdentifier</key>
-    <string>app.lintel.Lintel</string>
+    <string>app.notchcraft.Notchcraft</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Lintel</string>
+    <string>Notchcraft</string>
     <key>CFBundleDisplayName</key>
-    <string>Lintel</string>
+    <string>Notchcraft</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -31,10 +31,12 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright © 2026 The Lintel contributors. MIT License.</string>
+    <string>Copyright © 2026 The Notchcraft contributors. MIT License.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
-    <string>Lintel shows your next event in the notch, with a button to join video calls. Your calendar never leaves this Mac.</string>
+    <string>Notchcraft shows your next event in the notch, with a button to join video calls. Your calendar never leaves this Mac.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Notchcraft shows your camera as a mirror in the notch, only while the Mirror panel is open. Nothing is recorded or sent anywhere.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Lintel uses this to show artwork and to play, pause and skip tracks in Music and Spotify.</string>
+    <string>Notchcraft uses this to show artwork and to play, pause and skip tracks in Music and Spotify.</string>
 </dict>
 </plist>

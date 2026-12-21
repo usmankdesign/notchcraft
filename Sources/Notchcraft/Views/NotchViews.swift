@@ -14,7 +14,12 @@ struct NotchContainerView: View {
             .environmentObject(services.shelf)
             .environmentObject(services.agents)
             .environmentObject(services.focus)
+            .environmentObject(services.timers)
             .environmentObject(services.clipboard)
+            .environmentObject(services.notes)
+            .environmentObject(services.launch)
+            .environmentObject(services.system)
+            .environmentObject(services.notices)
     }
 }
 
@@ -25,7 +30,10 @@ struct NotchRootView: View {
     @EnvironmentObject private var media: MediaController
     @EnvironmentObject private var agents: AgentServer
     @EnvironmentObject private var focus: FocusTimer
+    @EnvironmentObject private var timers: QuickTimers
     @EnvironmentObject private var calendar: CalendarService
+    @EnvironmentObject private var system: SystemMonitor
+    @EnvironmentObject private var notices: NoticeCenter
 
     var body: some View {
         let size = vm.currentSize
@@ -33,6 +41,7 @@ struct NotchRootView: View {
             topRadius: vm.isOpen ? NotchGeometry.openTopRadius : NotchGeometry.closedTopRadius,
             bottomRadius: vm.isOpen ? NotchGeometry.openBottomRadius : NotchGeometry.closedBottomRadius
         )
+        let glass = vm.isOpen && settings.style == .glass
 
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
@@ -43,13 +52,30 @@ struct NotchRootView: View {
                 } else {
                     ClosedNotchView(vm: vm, activity: vm.liveActivity)
                         .transition(.blurReplace)
+                        .contentShape(Rectangle())
+                        .onTapGesture { vm.open() }
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
+            .background {
+                if glass {
+                    ZStack {
+                        VisualEffectBackground()
+                        Color.black.opacity(0.32)
+                    }
+                } else {
+                    Color.black
+                }
+            }
             .clipShape(shape)
+            .overlay {
+                if glass {
+                    shape.stroke(Color.white.opacity(0.12), lineWidth: 1)
+                }
+            }
             .background(
                 shape
-                    .fill(Color.black)
+                    .fill(Color.black.opacity(glass ? 0.01 : 1))
                     .shadow(color: .black.opacity(vm.isOpen ? 0.5 : 0), radius: 24, y: 12)
                     .shadow(color: .black.opacity(vm.isOpen ? 0.25 : 0), radius: 4, y: 2)
             )
@@ -65,6 +91,7 @@ struct NotchRootView: View {
         .frame(width: vm.geometry.windowSize.width, height: vm.geometry.windowSize.height, alignment: .top)
         .animation(vm.animation, value: vm.isOpen)
         .animation(vm.animation, value: vm.liveActivity)
+        .animation(vm.animation, value: settings.size)
         .environment(\.colorScheme, .dark)
     }
 }
@@ -76,20 +103,23 @@ struct ClosedNotchView: View {
     let activity: LiveActivity
     @EnvironmentObject private var media: MediaController
     @EnvironmentObject private var focus: FocusTimer
+    @EnvironmentObject private var timers: QuickTimers
 
     var body: some View {
         let base = vm.geometry.closedSize
         HStack(spacing: 0) {
             leading
-                .padding(.leading, 8)
+                .padding(.leading, 9)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(width: base.width)
             trailing
-                .padding(.trailing, 8)
+                .padding(.trailing, 9)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, NotchGeometry.closedTopRadius)
-        .frame(height: base.height)
+        .frame(height: vm.closedSize.height)
+        .font(.system(size: 12, weight: .semibold, design: .rounded))
+        .foregroundStyle(.white)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
     }
@@ -98,16 +128,27 @@ struct ClosedNotchView: View {
         switch activity {
         case .none:
             EmptyView()
+        case .hud(let hud):
+            Image(systemName: hudSymbol(hud))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(.white)
+        case .notice(let notice):
+            Image(systemName: notice.symbol)
+                .foregroundStyle(Theme.tint(notice.tint))
+                .symbolEffect(.bounce, value: notice.id)
         case .drop:
             Image(systemName: "tray.and.arrow.down.fill").foregroundStyle(Theme.accent)
         case .agent:
             Image(systemName: "terminal.fill").foregroundStyle(Theme.mint).symbolEffect(.pulse)
         case .focus:
-            Image(systemName: "timer").foregroundStyle(Theme.mint)
+            Image(systemName: focus.phase == .focus ? "brain.head.profile" : "cup.and.saucer.fill")
+                .foregroundStyle(Theme.mint)
+        case .timer:
+            Image(systemName: "timer").foregroundStyle(Theme.accent)
         case .meeting:
             Image(systemName: "video.fill").foregroundStyle(Theme.accent)
         case .media:
-            ArtworkView(image: media.artwork, size: 20, radius: 5)
+            ArtworkView(image: media.artwork, size: 20, radius: 6)
         }
     }
 
@@ -115,33 +156,61 @@ struct ClosedNotchView: View {
         switch activity {
         case .none:
             EmptyView()
+        case .hud(let hud):
+            LevelBar(level: hud.muted ? 0 : hud.level)
+                .frame(width: 40, height: 6)
+        case .notice(let notice):
+            Text(notice.title)
+                .lineLimit(1)
+                .foregroundStyle(.white)
+                .frame(maxWidth: 118, alignment: .trailing)
         case .drop:
-            Text("Drop").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+            Text("Drop").foregroundStyle(Theme.accent)
         case .agent(let count):
             Text("\(count)")
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 11, weight: .bold, design: .rounded))
                 .foregroundStyle(.black)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 2)
                 .background(Capsule().fill(Theme.mint))
         case .focus:
             Text(formatClock(focus.remaining))
-                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .foregroundStyle(.white)
-                .contentTransition(.numericText())
+                .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+        case .timer:
+            if let next = timers.nextToFinish {
+                Text(formatClock(next.remaining(at: timers.tick)))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+            }
         case .meeting(let minutes):
-            Text("\(minutes)m").font(.system(size: 12, weight: .semibold, design: .monospaced)).foregroundStyle(Theme.accent)
+            Text("\(minutes)m").monospacedDigit().foregroundStyle(Theme.accent)
         case .media:
             EqualizerView(isPlaying: media.isPlaying)
         }
     }
 
+    private func hudSymbol(_ hud: SystemMonitor.HUD) -> String {
+        switch hud.kind {
+        case .brightness:
+            return hud.level < 0.33 ? "sun.min.fill" : "sun.max.fill"
+        case .volume:
+            if hud.muted || hud.level <= 0.001 { return "speaker.slash.fill" }
+            if hud.level < 0.33 { return "speaker.wave.1.fill" }
+            if hud.level < 0.66 { return "speaker.wave.2.fill" }
+            return "speaker.wave.3.fill"
+        }
+    }
+
     private var accessibilityText: String {
         switch activity {
-        case .none: "Lintel"
+        case .none: "Notchcraft"
+        case .hud(let hud): "\(hud.kind == .volume ? "Volume" : "Brightness") \(Int(hud.level * 100)) percent"
+        case .notice(let notice): notice.title
         case .drop: "Drop files to add them to the shelf"
         case .agent(let count): "\(count) agent request waiting"
-        case .focus: "Focus session, \(formatClock(focus.remaining)) left"
+        case .focus: "\(focus.phase.title), \(formatClock(focus.remaining)) left"
+        case .timer: "Timer running"
         case .meeting(let minutes): "Next event in \(minutes) minutes"
         case .media: "Now playing \(media.nowPlaying?.title ?? "")"
         }
@@ -155,40 +224,54 @@ struct ExpandedNotchView: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var agents: AgentServer
     @EnvironmentObject private var shelf: ShelfStore
+    @EnvironmentObject private var notes: NotesStore
+    @EnvironmentObject private var system: SystemMonitor
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             content
+                .id(vm.tab)
+                .transition(.blurReplace)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 16)
         .foregroundStyle(.white)
+        .animation(.spring(duration: 0.35, bounce: 0.12), value: vm.tab)
     }
 
-    /// Tabs sit to the left of the camera, controls to its right.
+    /// Tabs sit to the left of the camera, status and controls to its right.
     private var header: some View {
-        HStack(spacing: 0) {
-            HStack(spacing: 2) {
-                ForEach(settings.tabs) { tab in
-                    TabButton(tab: tab, isSelected: vm.tab == tab, badge: badge(for: tab)) {
-                        withAnimation(.easeOut(duration: 0.15)) { vm.tab = tab }
+        let cameraGap = vm.geometry.hasHardwareNotch ? vm.geometry.closedSize.width + 20 : 20
+        let sideWidth = max(120, (vm.openSize.width - NotchGeometry.openTopRadius * 2 - 36 - cameraGap) / 2)
+        return HStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 2) {
+                    ForEach(settings.tabs) { tab in
+                        TabButton(tab: tab, isSelected: vm.tab == tab, badge: badge(for: tab)) {
+                            vm.tab = tab
+                        }
                     }
                 }
             }
-            Spacer(minLength: vm.geometry.hasHardwareNotch ? vm.geometry.closedSize.width + 16 : 16)
+            .frame(width: sideWidth, alignment: .leading)
+            Spacer(minLength: cameraGap)
             HStack(spacing: 6) {
+                if let battery = system.battery {
+                    BatteryGlyph(battery: battery)
+                }
                 IconButton(
                     symbol: vm.isPinned ? "pin.fill" : "pin",
                     label: vm.isPinned ? "Unpin" : "Keep open",
                     size: 26,
                     tint: vm.isPinned ? Theme.accent : .white
                 ) { vm.togglePin() }
-                IconButton(symbol: "gearshape", label: "Settings", size: 26) {
-                    NotificationCenter.default.post(name: .lintelOpenSettings, object: nil)
+                IconButton(symbol: "gearshape.fill", label: "Settings", size: 26) {
+                    NotificationCenter.default.post(name: .notchcraftOpenSettings, object: nil)
                 }
             }
+            .frame(width: sideWidth, alignment: .trailing)
         }
         .frame(height: max(vm.geometry.closedSize.height, 30))
     }
@@ -197,17 +280,22 @@ struct ExpandedNotchView: View {
         switch tab {
         case .agent: agents.queue.count
         case .shelf: shelf.items.count
+        case .notes: notes.openTodoCount
         default: 0
         }
     }
 
     @ViewBuilder private var content: some View {
         switch vm.tab {
+        case .home: HomePanel(vm: vm)
         case .media: MediaPanel()
         case .calendar: CalendarPanel()
         case .shelf: ShelfPanel(vm: vm)
         case .agent: AgentPanel()
-        case .focus: FocusPanel()
+        case .timers: TimersPanel()
+        case .notes: NotesPanel()
+        case .mirror: MirrorPanel()
+        case .launch: LaunchPanel()
         case .clipboard: ClipboardPanel()
         }
     }
@@ -236,9 +324,46 @@ struct TabButton: View {
                 }
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .help(tab.title)
         .accessibilityLabel(badge > 0 ? "\(tab.title), \(badge)" : tab.title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+struct BatteryGlyph: View {
+    let battery: SystemMonitor.Battery
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("\(battery.level)%")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Theme.secondary)
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                    .stroke(Theme.secondary, lineWidth: 1)
+                    .frame(width: 22, height: 11)
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .fill(fill)
+                    .frame(width: max(2, 18 * CGFloat(battery.level) / 100), height: 7)
+                    .padding(.leading, 2)
+                if battery.isCharging {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 7, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 22)
+                }
+            }
+            RoundedRectangle(cornerRadius: 1).fill(Theme.secondary).frame(width: 1.5, height: 4)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Battery \(battery.level) percent\(battery.isCharging ? ", charging" : "")")
+    }
+
+    private var fill: Color {
+        if battery.isCharging || battery.isPluggedIn { return Theme.mint }
+        if battery.level <= 20 { return Theme.red }
+        return .white
     }
 }

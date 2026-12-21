@@ -38,7 +38,7 @@ final class AppCoordinator {
         })
 
         observers.append(NotificationCenter.default.addObserver(
-            forName: .lintelOpenSettings, object: nil, queue: .main
+            forName: .notchcraftOpenSettings, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.showSettings() }
         })
@@ -56,8 +56,11 @@ final class AppCoordinator {
         services.agents.onQueueEmptied = { [weak self] in
             self?.controllers.forEach { $0.releaseAgentPin() }
         }
-        services.focus.onFinish = { [weak self] in
-            self?.primary?.present(tab: .focus, autoCloseAfter: 6)
+        services.focus.onFinish = { [weak self] phase in
+            guard let self else { return }
+            let title = phase == .focus ? "Focus session done" : "Break's over"
+            let detail = phase == .focus ? "Time for a break" : "Back to it"
+            self.services.notices.show(title, detail: detail, symbol: phase == .focus ? "checkmark.seal.fill" : "brain.head.profile", tint: .mint, seconds: 6)
         }
     }
 
@@ -101,16 +104,16 @@ final class AppCoordinator {
 
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "Lintel")
-        item.button?.toolTip = "Lintel"
+        item.button?.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "Notchcraft")
+        item.button?.toolTip = "Notchcraft"
 
         let menu = NSMenu()
-        let open = ActionMenuItem("Open Lintel", key: " ") { [weak self] in self?.toggleFromHotKey() }
+        let open = ActionMenuItem("Open Notchcraft", key: " ") { [weak self] in self?.toggleFromHotKey() }
         open.keyEquivalentModifierMask = [.option]
         menu.addItem(open)
         menu.addItem(ActionMenuItem("Settings…", key: ",") { [weak self] in self?.showSettings() })
         menu.addItem(.separator())
-        menu.addItem(ActionMenuItem("Quit Lintel", key: "q") { NSApp.terminate(nil) })
+        menu.addItem(ActionMenuItem("Quit Notchcraft", key: "q") { NSApp.terminate(nil) })
         item.menu = menu
         statusItem = item
     }
@@ -121,7 +124,7 @@ final class AppCoordinator {
 }
 
 extension Notification.Name {
-    static let lintelOpenSettings = Notification.Name("app.lintel.openSettings")
+    static let notchcraftOpenSettings = Notification.Name("app.notchcraft.openSettings")
 }
 
 /// An NSMenuItem that runs a closure, so menus don't need an Objective-C target.

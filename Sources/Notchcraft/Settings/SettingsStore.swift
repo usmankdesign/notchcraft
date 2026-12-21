@@ -3,29 +3,58 @@ import Foundation
 import ServiceManagement
 
 enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
-    case media, calendar, shelf, agent, focus, clipboard
+    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .media: "Playing"
-        case .calendar: "Up next"
+        case .home: "Home"
+        case .media: "Now Playing"
+        case .calendar: "Up Next"
         case .shelf: "Shelf"
-        case .agent: "Agent"
-        case .focus: "Focus"
+        case .agent: "Agents"
+        case .timers: "Timers"
+        case .notes: "Notes"
+        case .mirror: "Mirror"
+        case .launch: "Launcher"
         case .clipboard: "Clipboard"
         }
     }
 
     var symbol: String {
         switch self {
+        case .home: "square.grid.2x2.fill"
         case .media: "music.note"
         case .calendar: "calendar"
-        case .shelf: "tray.full"
-        case .agent: "terminal"
-        case .focus: "timer"
-        case .clipboard: "doc.on.clipboard"
+        case .shelf: "tray.full.fill"
+        case .agent: "terminal.fill"
+        case .timers: "timer"
+        case .notes: "note.text"
+        case .mirror: "camera.fill"
+        case .launch: "square.stack.3d.up.fill"
+        case .clipboard: "doc.on.clipboard.fill"
+        }
+    }
+
+    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .agent, .timers, .notes, .mirror, .launch, .clipboard]
+}
+
+enum NotchStyle: String, CaseIterable, Identifiable, Codable {
+    case black, glass
+    var id: String { rawValue }
+    var title: String { self == .black ? "Black" : "Glass" }
+}
+
+enum NotchSize: String, CaseIterable, Identifiable, Codable {
+    case compact, regular, large
+    var id: String { rawValue }
+    var title: String { rawValue.capitalized }
+    var scale: CGFloat {
+        switch self {
+        case .compact: 0.9
+        case .regular: 1.0
+        case .large: 1.14
         }
     }
 }
@@ -46,18 +75,33 @@ final class SettingsStore: ObservableObject {
         static let showVirtualNotch = "showVirtualNotch"
         static let showOnAllDisplays = "showOnAllDisplays"
         static let haptics = "hapticsEnabled"
-        static let tabs = "tabs"
+        static let style = "notchStyle"
+        static let size = "notchSize"
+        static let swipeTabs = "swipeBetweenTabs"
+        static let tabs = "tabs.v2"
         static let contextModes = "contextModesEnabled"
         static let contextRules = "contextRules"
         static let agentServer = "agentServerEnabled"
         static let agentPort = "agentPort"
         static let agentTimeout = "agentTimeout"
         static let openOnAgent = "openOnAgentRequest"
+        static let agentDoneNotices = "agentDoneNotices"
         static let focusMinutes = "focusMinutes"
+        static let shortBreak = "shortBreakMinutes"
+        static let longBreak = "longBreakMinutes"
+        static let longBreakEvery = "longBreakEvery"
+        static let autoAdvance = "pomodoroAutoAdvance"
         static let focusStart = "focusStartShortcut"
         static let focusEnd = "focusEndShortcut"
         static let clipboard = "clipboardEnabled"
         static let shelfLimit = "shelfLimit"
+        static let shelfExpiry = "shelfExpiryHours"
+        static let volumeHUD = "volumeHUDEnabled"
+        static let brightnessHUD = "brightnessHUDEnabled"
+        static let batteryActivity = "batteryActivityEnabled"
+        static let mediaActivity = "mediaActivityEnabled"
+        static let meetingActivity = "meetingActivityEnabled"
+        static let onboarded = "hasOnboarded"
     }
 
     static let defaultContextRules: [ContextRule] = [
@@ -77,6 +121,9 @@ final class SettingsStore: ObservableObject {
     @Published var showVirtualNotch: Bool { didSet { defaults.set(showVirtualNotch, forKey: Key.showVirtualNotch) } }
     @Published var showOnAllDisplays: Bool { didSet { defaults.set(showOnAllDisplays, forKey: Key.showOnAllDisplays) } }
     @Published var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: Key.haptics) } }
+    @Published var style: NotchStyle { didSet { defaults.set(style.rawValue, forKey: Key.style) } }
+    @Published var size: NotchSize { didSet { defaults.set(size.rawValue, forKey: Key.size) } }
+    @Published var swipeBetweenTabs: Bool { didSet { defaults.set(swipeBetweenTabs, forKey: Key.swipeTabs) } }
     @Published var tabs: [NotchTab] { didSet { defaults.set(tabs.map(\.rawValue), forKey: Key.tabs) } }
     @Published var contextModesEnabled: Bool { didSet { defaults.set(contextModesEnabled, forKey: Key.contextModes) } }
     @Published var contextRules: [ContextRule] {
@@ -86,30 +133,57 @@ final class SettingsStore: ObservableObject {
     @Published var agentPort: Int { didSet { defaults.set(agentPort, forKey: Key.agentPort) } }
     @Published var agentTimeout: Int { didSet { defaults.set(agentTimeout, forKey: Key.agentTimeout) } }
     @Published var openOnAgentRequest: Bool { didSet { defaults.set(openOnAgentRequest, forKey: Key.openOnAgent) } }
+    @Published var agentDoneNotices: Bool { didSet { defaults.set(agentDoneNotices, forKey: Key.agentDoneNotices) } }
     @Published var focusMinutes: Int { didSet { defaults.set(focusMinutes, forKey: Key.focusMinutes) } }
+    @Published var shortBreakMinutes: Int { didSet { defaults.set(shortBreakMinutes, forKey: Key.shortBreak) } }
+    @Published var longBreakMinutes: Int { didSet { defaults.set(longBreakMinutes, forKey: Key.longBreak) } }
+    @Published var longBreakEvery: Int { didSet { defaults.set(longBreakEvery, forKey: Key.longBreakEvery) } }
+    @Published var pomodoroAutoAdvance: Bool { didSet { defaults.set(pomodoroAutoAdvance, forKey: Key.autoAdvance) } }
     @Published var focusStartShortcut: String { didSet { defaults.set(focusStartShortcut, forKey: Key.focusStart) } }
     @Published var focusEndShortcut: String { didSet { defaults.set(focusEndShortcut, forKey: Key.focusEnd) } }
     @Published var clipboardEnabled: Bool { didSet { defaults.set(clipboardEnabled, forKey: Key.clipboard) } }
     @Published var shelfLimit: Int { didSet { defaults.set(shelfLimit, forKey: Key.shelfLimit) } }
+    @Published var shelfExpiryHours: Int { didSet { defaults.set(shelfExpiryHours, forKey: Key.shelfExpiry) } }
+    @Published var volumeHUDEnabled: Bool { didSet { defaults.set(volumeHUDEnabled, forKey: Key.volumeHUD) } }
+    @Published var brightnessHUDEnabled: Bool { didSet { defaults.set(brightnessHUDEnabled, forKey: Key.brightnessHUD) } }
+    @Published var batteryActivityEnabled: Bool { didSet { defaults.set(batteryActivityEnabled, forKey: Key.batteryActivity) } }
+    @Published var mediaActivityEnabled: Bool { didSet { defaults.set(mediaActivityEnabled, forKey: Key.mediaActivity) } }
+    @Published var meetingActivityEnabled: Bool { didSet { defaults.set(meetingActivityEnabled, forKey: Key.meetingActivity) } }
+    @Published var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: Key.onboarded) } }
 
     init() {
         let d = UserDefaults.standard
         d.register(defaults: [
             Key.openOnHover: true,
-            Key.hoverDelay: 0.12,
+            Key.hoverDelay: 0.1,
             Key.showVirtualNotch: true,
             Key.showOnAllDisplays: false,
             Key.haptics: true,
+            Key.style: NotchStyle.black.rawValue,
+            Key.size: NotchSize.regular.rawValue,
+            Key.swipeTabs: true,
             Key.contextModes: true,
             Key.agentServer: true,
             Key.agentPort: 47821,
             Key.agentTimeout: 150,
             Key.openOnAgent: true,
+            Key.agentDoneNotices: true,
             Key.focusMinutes: 25,
+            Key.shortBreak: 5,
+            Key.longBreak: 15,
+            Key.longBreakEvery: 4,
+            Key.autoAdvance: false,
             Key.focusStart: "",
             Key.focusEnd: "",
             Key.clipboard: true,
-            Key.shelfLimit: 20
+            Key.shelfLimit: 30,
+            Key.shelfExpiry: 0,
+            Key.volumeHUD: true,
+            Key.brightnessHUD: true,
+            Key.batteryActivity: true,
+            Key.mediaActivity: true,
+            Key.meetingActivity: true,
+            Key.onboarded: false
         ])
 
         openOnHover = d.bool(forKey: Key.openOnHover)
@@ -117,9 +191,12 @@ final class SettingsStore: ObservableObject {
         showVirtualNotch = d.bool(forKey: Key.showVirtualNotch)
         showOnAllDisplays = d.bool(forKey: Key.showOnAllDisplays)
         hapticsEnabled = d.bool(forKey: Key.haptics)
+        style = NotchStyle(rawValue: d.string(forKey: Key.style) ?? "") ?? .black
+        size = NotchSize(rawValue: d.string(forKey: Key.size) ?? "") ?? .regular
+        swipeBetweenTabs = d.bool(forKey: Key.swipeTabs)
 
         let storedTabs = (d.stringArray(forKey: Key.tabs) ?? []).compactMap(NotchTab.init(rawValue:))
-        tabs = storedTabs.isEmpty ? NotchTab.allCases : storedTabs
+        tabs = storedTabs.isEmpty ? NotchTab.defaultOrder : storedTabs
 
         contextModesEnabled = d.bool(forKey: Key.contextModes)
         if let data = d.data(forKey: Key.contextRules),
@@ -133,11 +210,23 @@ final class SettingsStore: ObservableObject {
         agentPort = d.integer(forKey: Key.agentPort)
         agentTimeout = d.integer(forKey: Key.agentTimeout)
         openOnAgentRequest = d.bool(forKey: Key.openOnAgent)
+        agentDoneNotices = d.bool(forKey: Key.agentDoneNotices)
         focusMinutes = d.integer(forKey: Key.focusMinutes)
+        shortBreakMinutes = d.integer(forKey: Key.shortBreak)
+        longBreakMinutes = d.integer(forKey: Key.longBreak)
+        longBreakEvery = d.integer(forKey: Key.longBreakEvery)
+        pomodoroAutoAdvance = d.bool(forKey: Key.autoAdvance)
         focusStartShortcut = d.string(forKey: Key.focusStart) ?? ""
         focusEndShortcut = d.string(forKey: Key.focusEnd) ?? ""
         clipboardEnabled = d.bool(forKey: Key.clipboard)
         shelfLimit = d.integer(forKey: Key.shelfLimit)
+        shelfExpiryHours = d.integer(forKey: Key.shelfExpiry)
+        volumeHUDEnabled = d.bool(forKey: Key.volumeHUD)
+        brightnessHUDEnabled = d.bool(forKey: Key.brightnessHUD)
+        batteryActivityEnabled = d.bool(forKey: Key.batteryActivity)
+        mediaActivityEnabled = d.bool(forKey: Key.mediaActivity)
+        meetingActivityEnabled = d.bool(forKey: Key.meetingActivity)
+        hasOnboarded = d.bool(forKey: Key.onboarded)
     }
 
     // MARK: Launch at login

@@ -10,7 +10,13 @@ final class Services {
     let shelf: ShelfStore
     let agents: AgentServer
     let focus: FocusTimer
+    let timers: QuickTimers
     let clipboard: ClipboardHistory
+    let notes: NotesStore
+    let launch: LaunchStore
+    let system: SystemMonitor
+    let notices: NoticeCenter
+    var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
 
@@ -22,16 +28,41 @@ final class Services {
         shelf = ShelfStore(settings: settings)
         agents = AgentServer(settings: settings)
         focus = FocusTimer(settings: settings)
+        timers = QuickTimers()
         clipboard = ClipboardHistory()
+        notes = NotesStore()
+        launch = LaunchStore()
+        system = SystemMonitor(settings: settings)
+        notices = NoticeCenter()
     }
 
     func start() {
         media.start()
         calendar.start()
         shelf.load()
+        notes.load()
+        launch.load()
+        system.start()
         clipboard.setEnabled(settings.clipboardEnabled)
         if settings.agentServerEnabled {
             agents.start(port: settings.agentPort)
+        }
+
+        let notices = self.notices
+        agents.onNotice = { title, detail, symbol in
+            notices.show(title, detail: detail, symbol: symbol, tint: .mint, seconds: 5)
+        }
+        shelf.onNotice = { title, detail, symbol in
+            notices.show(title, detail: detail, symbol: symbol, tint: .accent, seconds: 4)
+        }
+        timers.onFinish = { countdown in
+            notices.show("\(countdown.label) timer done", symbol: "timer", tint: .accent, seconds: 6)
+        }
+        system.onPluggedIn = { battery in
+            notices.show("Charging", detail: "\(battery.level)%", symbol: "bolt.fill", tint: .mint, seconds: 3)
+        }
+        system.onLowBattery = { battery in
+            notices.show("Low battery", detail: "\(battery.level)% left", symbol: "battery.25percent", tint: .red, seconds: 5)
         }
 
         settings.$clipboardEnabled
@@ -53,6 +84,8 @@ final class Services {
     func stop() {
         agents.stop()
         media.stop()
+        system.stop()
+        camera.stop()
         clipboard.setEnabled(false)
     }
 
