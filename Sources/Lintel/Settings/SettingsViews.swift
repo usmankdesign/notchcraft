@@ -340,12 +340,10 @@ struct AboutView: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            ZStack(alignment: .top) {
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.black)
-                Capsule().fill(Theme.accent).frame(width: 40, height: 10).padding(.top, 16)
-            }
-            .frame(width: 72, height: 72)
-            .accessibilityHidden(true)
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 96, height: 96)
+                .accessibilityHidden(true)
             Text("Lintel").font(.system(size: 26, weight: .bold))
             Text(version).foregroundStyle(.secondary)
             Text("The top of your Mac, put to work. Free and open source under the MIT License.")

@@ -91,6 +91,10 @@ final class NotchController {
 
         let inside = hitRect().contains(point)
         panel.ignoresMouseEvents = !(vm.isOpen || inside)
+        let hovering = inside && !vm.isOpen
+        if vm.isHovering != hovering {
+            withAnimation(.spring(duration: 0.3, bounce: 0.35)) { vm.isHovering = hovering }
+        }
 
         if inside {
             cancelClose()
@@ -156,7 +160,10 @@ final class NotchController {
         cancelClose()
         guard !vm.isOpen else { return }
         panel.ignoresMouseEvents = false
-        withAnimation(vm.animation) { vm.isOpen = true }
+        withAnimation(vm.animation) {
+            vm.isHovering = false
+            vm.isOpen = true
+        }
         if services.settings.hapticsEnabled {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }

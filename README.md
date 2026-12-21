@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" width="160" alt="Lintel app icon"></p>
+
 # Lintel
 
 **The top of your Mac, put to work.** Lintel is a free, open-source notch app for macOS. Move the pointer to the top of the screen and the notch opens into a small command strip: now playing, your next meeting, a file shelf, coding-agent approvals, focus sessions and clipboard history.

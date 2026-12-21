@@ -19,6 +19,8 @@ final class NotchViewModel: ObservableObject {
     @Published var tab: NotchTab = .media
     @Published var isDropTargeted = false
     @Published var isFileDragging = false
+    /// The pointer is on the closed notch: it swells slightly, like a button under a finger.
+    @Published var isHovering = false
 
     let geometry: NotchGeometry
     let services: Services
@@ -58,7 +60,11 @@ final class NotchViewModel: ObservableObject {
         case .drop: wing = NotchGeometry.dropWing
         default: wing = NotchGeometry.activityWing
         }
-        return CGSize(width: base.width + NotchGeometry.closedTopRadius * 2 + wing * 2, height: base.height)
+        let swell: CGFloat = isHovering ? 1 : 0
+        return CGSize(
+            width: base.width + NotchGeometry.closedTopRadius * 2 + wing * 2 + swell * 14,
+            height: base.height + swell * 3
+        )
     }
 
     var currentSize: CGSize {
@@ -68,7 +74,7 @@ final class NotchViewModel: ObservableObject {
     var animation: Animation {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             ? .easeOut(duration: 0.15)
-            : .spring(response: 0.42, dampingFraction: 0.82)
+            : .spring(duration: 0.5, bounce: 0.24)
     }
 
     func open(tab: NotchTab? = nil) {

@@ -39,10 +39,10 @@ struct NotchRootView: View {
                 if vm.isOpen {
                     ExpandedNotchView(vm: vm)
                         .padding(.horizontal, NotchGeometry.openTopRadius)
-                        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                        .transition(.blurReplace)
                 } else {
                     ClosedNotchView(vm: vm, activity: vm.liveActivity)
-                        .transition(.opacity)
+                        .transition(.blurReplace)
                 }
             }
             .frame(width: size.width, height: size.height, alignment: .top)
@@ -50,7 +50,8 @@ struct NotchRootView: View {
             .background(
                 shape
                     .fill(Color.black)
-                    .shadow(color: .black.opacity(vm.isOpen ? 0.45 : 0), radius: 22, y: 10)
+                    .shadow(color: .black.opacity(vm.isOpen ? 0.5 : 0), radius: 24, y: 12)
+                    .shadow(color: .black.opacity(vm.isOpen ? 0.25 : 0), radius: 4, y: 2)
             )
             .contentShape(shape)
             .opacity(vm.isOpen || vm.showsClosedBody ? 1 : 0)

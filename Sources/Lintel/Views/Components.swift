@@ -30,12 +30,17 @@ struct NotchShape: Shape {
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
         path.addQuadCurve(to: CGPoint(x: rect.minX + top, y: rect.minY + top),
                           control: CGPoint(x: rect.minX + top, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.minX + top, y: rect.maxY - bottom))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + top + bottom, y: rect.maxY),
-                          control: CGPoint(x: rect.minX + top, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.maxX - top - bottom, y: rect.maxY))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX - top, y: rect.maxY - bottom),
-                          control: CGPoint(x: rect.maxX - top, y: rect.maxY))
+        // Continuous corners: the curve starts further along each edge and eases in, like Apple's squircles.
+        let reach = min(bottom * 1.28, (rect.width - top * 2) / 2, rect.height)
+        let handle = reach * 0.62
+        path.addLine(to: CGPoint(x: rect.minX + top, y: rect.maxY - reach))
+        path.addCurve(to: CGPoint(x: rect.minX + top + reach, y: rect.maxY),
+                      control1: CGPoint(x: rect.minX + top, y: rect.maxY - reach + handle),
+                      control2: CGPoint(x: rect.minX + top + reach - handle, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX - top - reach, y: rect.maxY))
+        path.addCurve(to: CGPoint(x: rect.maxX - top, y: rect.maxY - reach),
+                      control1: CGPoint(x: rect.maxX - top - reach + handle, y: rect.maxY),
+                      control2: CGPoint(x: rect.maxX - top, y: rect.maxY - reach + handle))
         path.addLine(to: CGPoint(x: rect.maxX - top, y: rect.minY + top))
         path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
                           control: CGPoint(x: rect.maxX - top, y: rect.minY))
