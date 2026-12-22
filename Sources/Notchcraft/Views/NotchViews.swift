@@ -286,6 +286,10 @@ struct ClosedNotchView: View {
             } else {
                 Image(systemName: activity.symbol).foregroundStyle(Theme.tint(activity.tint))
             }
+        case .lowBattery(let level):
+            Text("\(level)%")
+                .monospacedDigit()
+                .foregroundStyle(level <= 10 ? Theme.red : Theme.yellow)
         }
     }
 
@@ -328,6 +332,8 @@ struct ClosedNotchView: View {
             EqualizerView(isPlaying: media.isPlaying, tint: media.artworkTint)
         case .app(let activity):
             AppActivityTrailing(activity: activity, now: activities.tick)
+        case .lowBattery(let level):
+            BatteryShape(level: level, charging: false).scaleEffect(0.6)
         }
     }
 
@@ -356,6 +362,7 @@ struct ClosedNotchView: View {
         case .meeting(let minutes): "Next event in \(minutes) minutes"
         case .media: "Now playing \(media.nowPlaying?.title ?? "")"
         case .app(let activity): [activity.title, activity.subtitle].compactMap { $0 }.joined(separator: ", ")
+        case .lowBattery(let level): "Battery low, \(level) percent"
         }
     }
 }
@@ -393,11 +400,45 @@ struct BannerContent: View {
                 }
             }
             Spacer(minLength: 0)
-            if let progress = notice.progress {
+            if let level = notice.battery {
+                BatteryShape(level: level, charging: notice.tint == .mint)
+            } else if let progress = notice.progress {
                 ProgressRing(progress: progress, tint: Theme.tint(notice.tint), lineWidth: 3.5)
                     .frame(width: 28, height: 28)
             }
         }
+    }
+}
+
+/// A drawn battery for the charging and low-battery banners: green while charging, red when low.
+struct BatteryShape: View {
+    let level: Int
+    let charging: Bool
+
+    var body: some View {
+        let fraction = CGFloat(min(max(level, 0), 100)) / 100
+        let fill: Color = charging ? Theme.mint : (level <= 20 ? Theme.red : .white)
+        HStack(spacing: 2) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .stroke(Color.white.opacity(0.45), lineWidth: 1.5)
+                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                    .fill(fill)
+                    .frame(width: max(4, 36 * fraction))
+                    .padding(3)
+                if charging {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.4), radius: 1)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(width: 42, height: 22)
+            Capsule().fill(Color.white.opacity(0.45)).frame(width: 2.5, height: 8)
+        }
+        .animation(.spring(duration: 0.6), value: level)
+        .accessibilityLabel("\(level) percent\(charging ? ", charging" : "")")
     }
 }
 

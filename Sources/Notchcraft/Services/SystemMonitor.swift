@@ -215,6 +215,10 @@ final class NoticeCenter: ObservableObject {
         let image: NSImage?
         let fileURL: URL?
         let progress: Double?
+        /// The app the notice came from, opened when the banner is clicked.
+        var appURL: URL? = nil
+        /// A battery level to draw as a battery on the right, for charging and low-battery banners.
+        var battery: Int? = nil
 
         static func == (lhs: Notice, rhs: Notice) -> Bool { lhs.id == rhs.id }
     }
@@ -234,9 +238,11 @@ final class NoticeCenter: ObservableObject {
         image: NSImage? = nil,
         fileURL: URL? = nil,
         progress: Double? = nil,
+        appURL: URL? = nil,
+        battery: Int? = nil,
         seconds: Double = 4
     ) {
-        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint, style: style, image: image, fileURL: fileURL, progress: progress)
+        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint, style: style, image: image, fileURL: fileURL, progress: progress, appURL: appURL, battery: battery)
         current = notice
         recent.insert(notice, at: 0)
         if recent.count > 20 { recent.removeLast(recent.count - 20) }

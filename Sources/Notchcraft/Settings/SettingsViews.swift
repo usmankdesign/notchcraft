@@ -15,6 +15,7 @@ final class SettingsWindowController {
         if window == nil {
             let root = SettingsView()
                 .environmentObject(services.settings)
+                .environmentObject(services.mirror)
                 .environmentObject(services.agents)
                 .environmentObject(services.focus)
                 .environmentObject(services.launch)
@@ -331,6 +332,7 @@ struct NotchPane: View {
 
 struct ActivitiesPane: View {
     @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var mirror: NotificationMirror
 
     var body: some View {
         Form {
@@ -372,6 +374,21 @@ struct ActivitiesPane: View {
                 Text("Other apps")
             } footer: {
                 Text("Calls show for Zoom, Teams, FaceTime, Slack, Discord, WhatsApp, Meet in any browser and every other app using the microphone, with a running clock. Apps, scripts and Shortcuts can post their own activity: open notchcraft://activity?id=build&title=Building&progress=40, or send the same fields as JSON to the local API's /v1/activity.")
+            }
+            Section {
+                Toggle(isOn: $settings.appNotifications) { IconRow(title: "Show notifications from every app", symbol: "bell.badge.fill", tint: .red) }
+                HStack {
+                    IconRow(title: mirror.hasAccess ? "Full Disk Access is on" : "Needs Full Disk Access", symbol: mirror.hasAccess ? "checkmark.shield.fill" : "lock.shield.fill", tint: mirror.hasAccess ? .green : .orange)
+                    Spacer()
+                    if !mirror.hasAccess {
+                        Button("Open Privacy Settings") { mirror.openFullDiskAccessSettings() }
+                    }
+                }
+                Toggle(isOn: $settings.lowBatteryActivity) { IconRow(title: "Battery level beside the camera when low", symbol: "battery.25percent", tint: .yellow) }
+            } header: {
+                Text("Notifications")
+            } footer: {
+                Text("WhatsApp, Messages, Mail, Slack and every other app's notifications appear in the notch, like the Dynamic Island. macOS keeps them in a private database, so Notchcraft needs Full Disk Access to read it: add Notchcraft in Privacy & Security › Full Disk Access. They are only read on this Mac, never sent anywhere.")
             }
             Section("While the notch is open") {
                 Toggle(isOn: $settings.artworkGlow) { IconRow(title: "Glow in the album art's colour", symbol: "sparkles", tint: .purple) }

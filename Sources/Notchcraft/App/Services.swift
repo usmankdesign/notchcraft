@@ -24,6 +24,7 @@ final class Services {
     let shortcuts = ShortcutsStore()
     let reminders = RemindersStore()
     let batteries = DeviceBatteries()
+    let mirror: NotificationMirror
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -44,6 +45,7 @@ final class Services {
         notices = NoticeCenter()
         events = SystemEvents(settings: settings)
         activities = ActivityCenter(settings: settings)
+        mirror = NotificationMirror(settings: settings)
     }
 
     func start() {
@@ -71,7 +73,7 @@ final class Services {
             notices.show("Timer done", detail: countdown.label, symbol: "timer", tint: .orange, style: .banner, seconds: 6)
         }
         system.onPluggedIn = { battery in
-            notices.show("Charging", detail: "\(battery.level)%", symbol: "battery.100percent.bolt", tint: .mint, style: .banner, progress: Double(battery.level) / 100, seconds: 3)
+            notices.show("Charging", detail: "\(battery.level)%", symbol: "battery.100percent.bolt", tint: .mint, style: .banner, battery: battery.level, seconds: 3)
         }
         events.onNotice = { title, detail, symbol, tint, style, image, file in
             notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, fileURL: file, seconds: style == .banner ? 4 : 2)
@@ -89,6 +91,15 @@ final class Services {
         shortcuts.reload()
         if settings.remindersSync { reminders.start() }
         batteries.start()
+        mirror.start()
+        mirror.onNotification = { item in
+            let icon = NSWorkspace.shared.urlForApplication(withBundleIdentifier: item.bundleID).map { NSWorkspace.shared.icon(forFile: $0.path) }
+            let appName = ActivityCenter.appName(item.bundleID) ?? ""
+            let title = item.title.isEmpty ? appName : item.title
+            let detail = [item.subtitle, item.body].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: item.bundleID)
+            notices.show(title, detail: detail.isEmpty ? appName : detail, symbol: "bell.fill", tint: .white, style: .banner, image: icon, appURL: url, seconds: 5)
+        }
         batteries.onLowBattery = { device, level in
             guard settingsRef.deviceBatteryAlerts else { return }
             notices.show("\(device.name) is low", detail: "\(level)% left", symbol: device.symbol, tint: .red, style: .banner, seconds: 5)
@@ -105,7 +116,7 @@ final class Services {
         let shelf = self.shelf
         events.onNewFile = { url in shelf.add([url]) }
         system.onLowBattery = { battery in
-            notices.show("Low battery", detail: "\(battery.level)% left", symbol: "battery.25percent", tint: .red, seconds: 5)
+            notices.show("Low Battery", detail: "\(battery.level)%", symbol: "battery.25percent", tint: .red, style: .banner, battery: battery.level, seconds: 5)
         }
 
         settings.$clipboardEnabled
@@ -131,6 +142,7 @@ final class Services {
         events.stop()
         activities.stop()
         batteries.stop()
+        mirror.stop()
         camera.stop()
         clipboard.setEnabled(false)
     }

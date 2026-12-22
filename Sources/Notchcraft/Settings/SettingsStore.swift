@@ -173,6 +173,9 @@ final class SettingsStore: ObservableObject {
         static let screenshotActivity = "screenshotActivity"
         static let screenshotsToShelf = "screenshotsToShelf"
         static let downloadActivity = "downloadActivity"
+        static let appNotifications = "appNotifications"
+        static let mutedNotificationApps = "mutedNotificationApps"
+        static let lowBatteryActivity = "lowBatteryActivity"
         static let mediaShowWhenPaused = "mediaShowWhenPaused"
         static let trackChangePeek = "trackChangePeek"
         static let remindersSync = "remindersSync"
@@ -249,6 +252,9 @@ final class SettingsStore: ObservableObject {
     @Published var screenshotActivity: Bool { didSet { defaults.set(screenshotActivity, forKey: Key.screenshotActivity) } }
     @Published var screenshotsToShelf: Bool { didSet { defaults.set(screenshotsToShelf, forKey: Key.screenshotsToShelf) } }
     @Published var downloadActivity: Bool { didSet { defaults.set(downloadActivity, forKey: Key.downloadActivity) } }
+    @Published var appNotifications: Bool { didSet { defaults.set(appNotifications, forKey: Key.appNotifications) } }
+    @Published var mutedNotificationApps: [String] { didSet { defaults.set(mutedNotificationApps, forKey: Key.mutedNotificationApps) } }
+    @Published var lowBatteryActivity: Bool { didSet { defaults.set(lowBatteryActivity, forKey: Key.lowBatteryActivity) } }
     @Published var mediaShowWhenPaused: Bool { didSet { defaults.set(mediaShowWhenPaused, forKey: Key.mediaShowWhenPaused) } }
     @Published var trackChangePeek: Bool { didSet { defaults.set(trackChangePeek, forKey: Key.trackChangePeek) } }
     @Published var remindersSync: Bool { didSet { defaults.set(remindersSync, forKey: Key.remindersSync) } }
@@ -311,6 +317,8 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
+            Key.appNotifications: true,
+            Key.lowBatteryActivity: true,
             Key.mediaShowWhenPaused: false,
             Key.trackChangePeek: true,
             Key.remindersSync: true,
@@ -392,6 +400,9 @@ final class SettingsStore: ObservableObject {
         screenshotActivity = d.bool(forKey: Key.screenshotActivity)
         screenshotsToShelf = d.bool(forKey: Key.screenshotsToShelf)
         downloadActivity = d.bool(forKey: Key.downloadActivity)
+        appNotifications = d.bool(forKey: Key.appNotifications)
+        mutedNotificationApps = d.stringArray(forKey: Key.mutedNotificationApps) ?? []
+        lowBatteryActivity = d.bool(forKey: Key.lowBatteryActivity)
         mediaShowWhenPaused = d.bool(forKey: Key.mediaShowWhenPaused)
         trackChangePeek = d.bool(forKey: Key.trackChangePeek)
         remindersSync = d.bool(forKey: Key.remindersSync)

@@ -21,6 +21,7 @@ let package = Package(
                 .linkedFramework("AudioToolbox"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("IOBluetooth"),
+                .linkedLibrary("sqlite3"),
                 .linkedFramework("PDFKit"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("EventKit"),

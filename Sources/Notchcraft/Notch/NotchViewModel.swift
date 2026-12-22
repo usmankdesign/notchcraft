@@ -18,6 +18,8 @@ enum LiveActivity: Equatable {
     case media
     /// A live activity from another app: a call, a download, or anything posted through the API.
     case app(AppActivity)
+    /// Battery at 20% or below and not charging: the level beside the camera, like iPhone's low-battery state.
+    case lowBattery(Int)
 
     var isAlert: Bool {
         switch self {
@@ -36,6 +38,7 @@ enum LiveActivity: Equatable {
         case .drop: 72
         case .timer, .focus: 48
         case .app(let activity): activity.startedAt != nil || activity.endsAt != nil ? 54 : 46
+        case .lowBattery: 44
         default: 42
         }
     }
@@ -108,6 +111,9 @@ final class NotchViewModel: ObservableObject {
             list.append(.media)
         }
         for activity in apps where activity.priority < 80 { list.append(.app(activity)) }
+        if services.settings.lowBatteryActivity, let battery = services.system.battery, !battery.isCharging, battery.level <= 20 {
+            list.append(.lowBattery(battery.level))
+        }
         return list
     }
 
@@ -189,7 +195,14 @@ final class NotchViewModel: ObservableObject {
     func activate(_ activity: LiveActivity) {
         switch activity {
         case .banner(let notice), .notice(let notice):
-            if let url = notice.fileURL { QuickLook.shared.show([url]) } else { open() }
+            if let url = notice.fileURL {
+                QuickLook.shared.show([url])
+            } else if let app = notice.appURL {
+                NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+                services.notices.dismiss()
+            } else {
+                open()
+            }
         case .media: open(tab: .media)
         case .agent: open(tab: .agent)
         case .focus, .timer: open(tab: .timers)
