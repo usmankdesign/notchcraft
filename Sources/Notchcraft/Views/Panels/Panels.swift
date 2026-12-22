@@ -20,7 +20,7 @@ struct HomePanel: View {
                 if let track = media.nowPlaying {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 10) {
-                            ArtworkView(image: media.artwork, size: 42, radius: 10)
+                            ArtworkView(image: media.artwork ?? media.appIcon(), size: 42, radius: 10)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(track.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
                                 Text(track.artist).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
@@ -34,7 +34,7 @@ struct HomePanel: View {
                         }
                     }
                 } else {
-                    widgetEmpty(symbol: "music.note", title: "Nothing playing", action: "Open Music") { media.openPlayer(.music) }
+                    widgetEmpty(symbol: "music.note", title: "Nothing playing", action: "Open Music") { media.openPlayer("com.apple.Music") }
                 }
             }
             .onTapGesture(count: 2) { vm.tab = .media }
@@ -139,8 +139,19 @@ struct MediaPanel: View {
     var body: some View {
         if let track = media.nowPlaying {
             HStack(spacing: 18) {
-                ArtworkView(image: media.artwork, size: 104, radius: 20)
+                ArtworkView(image: media.artwork ?? media.appIcon(), size: 104, radius: 20)
                     .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
+                    .overlay(alignment: .bottomTrailing) {
+                        if let icon = media.appIcon() {
+                            Image(nsImage: icon)
+                                .resizable()
+                                .frame(width: 28, height: 28)
+                                .shadow(color: .black.opacity(0.5), radius: 3, y: 1)
+                                .offset(x: 6, y: 6)
+                        }
+                    }
+                    .onTapGesture { media.openSourceApp() }
+                    .help("Open \(track.appName)")
                 VStack(alignment: .leading, spacing: 4) {
                     Text(track.title)
                         .font(.system(size: 16, weight: .semibold))
@@ -153,8 +164,8 @@ struct MediaPanel: View {
                     ProgressScrubber(duration: track.duration)
                     HStack(spacing: 10) {
                         Text(media.needsAutomationPermission
-                             ? "Allow control of \(track.source.appName) in Privacy › Automation"
-                             : track.source.appName)
+                             ? "Allow control of \(track.appName) in Privacy › Automation"
+                             : track.appName)
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(media.needsAutomationPermission ? Theme.accent : Theme.tertiary)
                             .lineLimit(1)
@@ -171,12 +182,12 @@ struct MediaPanel: View {
                 }
             }
         } else {
-            EmptyStateView(symbol: "music.note", title: "Nothing playing", message: "Play something in Music or Spotify and it shows up here.") {
+            EmptyStateView(symbol: "music.note", title: "Nothing playing", message: "Play something in any app: Music, Spotify, Safari, Chrome, Podcasts, VLC and more.") {
                 HStack(spacing: 8) {
-                    if media.isInstalled(.spotify) {
-                        Button("Spotify") { media.openPlayer(.spotify) }.buttonStyle(PillButtonStyle())
+                    if media.isInstalled("com.spotify.client") {
+                        Button("Spotify") { media.openPlayer("com.spotify.client") }.buttonStyle(PillButtonStyle())
                     }
-                    Button("Music") { media.openPlayer(.music) }.buttonStyle(PillButtonStyle())
+                    Button("Music") { media.openPlayer("com.apple.Music") }.buttonStyle(PillButtonStyle())
                 }
             }
         }

@@ -18,13 +18,18 @@ final class SettingsWindowController {
                 .environmentObject(services.agents)
                 .environmentObject(services.focus)
                 .environmentObject(services.launch)
+                .environmentObject(services.media)
             let controller = NSHostingController(rootView: root)
             let window = NSWindow(contentViewController: controller)
-            window.title = "Notchcraft Settings"
-            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.title = "\(AppInfo.name) Settings"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            window.titlebarAppearsTransparent = true
+            window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 660, height: 560))
+            window.setContentSize(NSSize(width: 780, height: 580))
+            window.minSize = NSSize(width: 700, height: 480)
             window.center()
+            window.setFrameAutosaveName("SettingsWindow")
             self.window = window
         }
         NSApp.activate()
@@ -32,80 +37,323 @@ final class SettingsWindowController {
     }
 }
 
-struct SettingsView: View {
-    var body: some View {
-        TabView {
-            GeneralSettingsView().tabItem { Label("General", systemImage: "gearshape") }
-            PanelsSettingsView().tabItem { Label("Panels", systemImage: "square.grid.2x2") }
-            AgentSettingsView().tabItem { Label("Agents", systemImage: "terminal") }
-            FocusSettingsView().tabItem { Label("Timers", systemImage: "timer") }
-            LauncherSettingsView().tabItem { Label("Launcher", systemImage: "square.stack.3d.up") }
-            AboutView().tabItem { Label("About", systemImage: "info.circle") }
+enum AppInfo {
+    static var name: String {
+        Bundle.main.infoDictionary?["CFBundleName"] as? String ?? "Notchcraft"
+    }
+
+    static var version: String {
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+        switch (short, build) {
+        case let (short?, build?): return "Version \(short) (\(build))"
+        case let (short?, nil): return "Version \(short)"
+        default: return "Development build"
         }
-        .frame(width: 660, height: 560)
+    }
+}
+
+// MARK: - Layout, in the style of System Settings
+
+enum SettingsPane: String, CaseIterable, Identifiable {
+    case general, appearance, notch, activities, panels, media, shelf, agents, timers, launcher, about
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .appearance: "Appearance"
+        case .notch: "Notch & Displays"
+        case .activities: "Live Activities"
+        case .panels: "Panels"
+        case .media: "Now Playing"
+        case .shelf: "Shelf & Files"
+        case .agents: "Agents"
+        case .timers: "Timers & Focus"
+        case .launcher: "Launcher"
+        case .about: "About"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general: "gearshape.fill"
+        case .appearance: "paintbrush.fill"
+        case .notch: "macbook"
+        case .activities: "bell.badge.fill"
+        case .panels: "square.grid.2x2.fill"
+        case .media: "play.fill"
+        case .shelf: "tray.full.fill"
+        case .agents: "terminal.fill"
+        case .timers: "timer"
+        case .launcher: "square.stack.3d.up.fill"
+        case .about: "info.circle.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .general: .gray
+        case .appearance: .indigo
+        case .notch: .blue
+        case .activities: .red
+        case .panels: .teal
+        case .media: .pink
+        case .shelf: .orange
+        case .agents: .green
+        case .timers: .purple
+        case .launcher: .cyan
+        case .about: .gray
+        }
+    }
+
+    static let groups: [[SettingsPane]] = [
+        [.general, .appearance, .notch],
+        [.activities, .panels],
+        [.media, .shelf, .agents, .timers, .launcher],
+        [.about]
+    ]
+}
+
+/// The coloured rounded-square icon System Settings uses beside each pane.
+struct SettingsIcon: View {
+    let symbol: String
+    let tint: Color
+    var size: CGFloat = 22
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.52, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(
+                RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                    .fill(tint.gradient)
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+struct SettingsView: View {
+    @State private var selection: SettingsPane? = .general
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $selection) {
+                ForEach(Array(SettingsPane.groups.enumerated()), id: \.offset) { _, group in
+                    Section {
+                        ForEach(group) { pane in
+                            Label {
+                                Text(pane.title)
+                            } icon: {
+                                SettingsIcon(symbol: pane.symbol, tint: pane.tint)
+                            }
+                            .tag(pane)
+                        }
+                    }
+                }
+            }
+            .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 200, ideal: 215, max: 260)
+        } detail: {
+            detail(for: selection ?? .general)
+                .navigationTitle((selection ?? .general).title)
+        }
+        .frame(minWidth: 700, minHeight: 480)
+    }
+
+    @ViewBuilder
+    private func detail(for pane: SettingsPane) -> some View {
+        switch pane {
+        case .general: GeneralPane()
+        case .appearance: AppearancePane()
+        case .notch: NotchPane()
+        case .activities: ActivitiesPane()
+        case .panels: PanelsPane()
+        case .media: MediaPane()
+        case .shelf: ShelfPane()
+        case .agents: AgentsPane()
+        case .timers: TimersPane()
+        case .launcher: LauncherPane()
+        case .about: AboutPane()
+        }
+    }
+}
+
+/// A row label with a small icon tile, as in System Settings lists.
+struct IconRow: View {
+    let title: String
+    let symbol: String
+    let tint: Color
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            SettingsIcon(symbol: symbol, tint: tint, size: 20)
+        }
     }
 }
 
 // MARK: - General
 
-struct GeneralSettingsView: View {
+struct GeneralPane: View {
     @EnvironmentObject private var settings: SettingsStore
     @State private var loginError: String?
 
     var body: some View {
         Form {
-            Section("Opening") {
-                Toggle("Open when the pointer touches the notch", isOn: $settings.openOnHover)
-                LabeledContent("Hover delay") {
-                    HStack {
-                        Slider(value: $settings.hoverDelay, in: 0...0.8, step: 0.05)
-                            .frame(width: 200)
-                        Text(String(format: "%.2f s", settings.hoverDelay))
-                            .monospacedDigit()
-                            .frame(width: 56, alignment: .trailing)
-                    }
-                }
-                LabeledContent("Keyboard shortcut", value: "⌥ Space")
-            }
-            Section("Appearance") {
-                Picker("Open notch", selection: $settings.style) {
-                    ForEach(NotchStyle.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Picker("Size", selection: $settings.size) {
-                    ForEach(NotchSize.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                Toggle("Swipe with two fingers to move between panels", isOn: $settings.swipeBetweenTabs)
-            }
-            Section("Displays") {
-                Toggle("Draw a notch on displays that don't have one", isOn: $settings.showVirtualNotch)
-                Toggle("Show Notchcraft on every display", isOn: $settings.showOnAllDisplays)
-            }
-            Section("General") {
-                Toggle("Launch at login", isOn: Binding(
+            Section {
+                Toggle("Open at login", isOn: Binding(
                     get: { settings.launchAtLogin },
                     set: { enabled in
                         do {
                             try settings.setLaunchAtLogin(enabled)
                             loginError = nil
                         } catch {
-                            loginError = "Couldn't change this: \(error.localizedDescription). Run Notchcraft from its .app bundle."
+                            loginError = "Couldn't change this: \(error.localizedDescription)"
                         }
                     }
                 ))
                 if let loginError {
                     Text(loginError).font(.caption).foregroundStyle(.red)
                 }
-                Toggle("Haptic feedback when the notch opens", isOn: $settings.hapticsEnabled)
-                Toggle("Keep clipboard history (in memory only)", isOn: $settings.clipboardEnabled)
-                Stepper("Shelf holds up to \(settings.shelfLimit) files", value: $settings.shelfLimit, in: 5...100, step: 5)
-                Picker("Remove unpinned shelf files after", selection: $settings.shelfExpiryHours) {
-                    Text("Never").tag(0)
-                    Text("1 hour").tag(1)
-                    Text("1 day").tag(24)
-                    Text("1 week").tag(168)
+            }
+
+            Section {
+                Toggle("Open when the pointer reaches the notch", isOn: $settings.openOnHover)
+                LabeledContent("Hover delay") {
+                    HStack {
+                        Slider(value: $settings.hoverDelay, in: 0...0.8, step: 0.05)
+                            .frame(width: 180)
+                        Text(String(format: "%.2f s", settings.hoverDelay))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 52, alignment: .trailing)
+                    }
                 }
+                Toggle("Stay open while typing in the notch", isOn: $settings.keepOpenWhileTyping)
+                Toggle("Swipe left or right with two fingers to change panels", isOn: $settings.swipeBetweenTabs)
+                Toggle("Haptic feedback", isOn: $settings.hapticsEnabled)
+            } header: {
+                Text("Opening")
+            }
+
+            Section {
+                LabeledContent("Open or close the notch", value: "⌥ Space")
+                LabeledContent("Close", value: "Esc")
+                LabeledContent("Approve or deny an agent", value: "⌘↩  /  ⌘⌫")
+            } header: {
+                Text("Keyboard")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Appearance
+
+struct AppearancePane: View {
+    @EnvironmentObject private var settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Style", selection: $settings.style) {
+                    ForEach(NotchStyle.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Picker("Size when open", selection: $settings.size) {
+                    ForEach(NotchSize.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text("Open notch")
+            } footer: {
+                Text("Glass uses Liquid Glass on macOS 26 and later, and a frosted material on earlier versions. Colors follow your accent color in System Settings › Appearance.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Notch and displays
+
+struct NotchPane: View {
+    @EnvironmentObject private var settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                adjustRow("Width", value: $settings.notchWidthAdjust, range: -40...40)
+                adjustRow("Height", value: $settings.notchHeightAdjust, range: -12...12)
+                Button("Reset to Detected Size") {
+                    settings.notchWidthAdjust = 0
+                    settings.notchHeightAdjust = 0
+                }
+            } header: {
+                Text("Fine-tune")
+            } footer: {
+                Text("The notch size is read from macOS. If the black shape doesn't line up exactly with your camera housing, nudge it here.")
+            }
+
+            Section {
+                Toggle("Draw a notch on displays without one", isOn: $settings.showVirtualNotch)
+                Toggle("Show on every display", isOn: $settings.showOnAllDisplays)
+            } header: {
+                Text("Displays")
+            } footer: {
+                Text("On external displays and Macs without a notch, a slim notch sits flush with the menu bar. Turn it off to show only live activities and open on hover.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func adjustRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
+        LabeledContent(title) {
+            HStack {
+                Slider(value: value, in: range, step: 1)
+                    .frame(width: 220)
+                Text("\(Int(value.wrappedValue)) pt")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 48, alignment: .trailing)
+            }
+        }
+    }
+}
+
+// MARK: - Live Activities
+
+struct ActivitiesPane: View {
+    @EnvironmentObject private var settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Show two activities at once", isOn: $settings.twoActivities)
+            } footer: {
+                Text("Like the Dynamic Island: one activity sits beside the camera and a second shows as a small bubble.")
+            }
+
+            Section("System") {
+                Toggle(isOn: $settings.volumeHUDEnabled) { IconRow(title: "Volume", symbol: "speaker.wave.2.fill", tint: .gray) }
+                Toggle(isOn: $settings.brightnessHUDEnabled) { IconRow(title: "Brightness", symbol: "sun.max.fill", tint: .yellow) }
+                Toggle(isOn: $settings.batteryActivityEnabled) { IconRow(title: "Charging, low battery and Low Power Mode", symbol: "battery.100percent.bolt", tint: .green) }
+                Toggle(isOn: $settings.audioDeviceActivity) { IconRow(title: "AirPods, headphones and speakers", symbol: "airpods", tint: .blue) }
+                Toggle(isOn: $settings.capsLockActivity) { IconRow(title: "Caps Lock", symbol: "capslock.fill", tint: .gray) }
+                Toggle(isOn: $settings.inputSourceActivity) { IconRow(title: "Keyboard layout changes", symbol: "keyboard", tint: .gray) }
+                Toggle(isOn: $settings.networkActivity) { IconRow(title: "Going offline and back online", symbol: "wifi", tint: .blue) }
+                Toggle(isOn: $settings.privacyIndicators) { IconRow(title: "Camera and microphone in use", symbol: "video.fill", tint: .green) }
+            }
+
+            Section("Apps and files") {
+                Toggle(isOn: $settings.mediaActivityEnabled) { IconRow(title: "Now playing", symbol: "music.note", tint: .pink) }
+                Toggle(isOn: $settings.meetingActivityEnabled) { IconRow(title: "Meeting about to start", symbol: "calendar", tint: .red) }
+                Toggle(isOn: $settings.screenshotActivity) { IconRow(title: "Screenshots and screen recordings", symbol: "camera.viewfinder", tint: .gray) }
+                Toggle(isOn: $settings.downloadActivity) { IconRow(title: "Finished downloads", symbol: "arrow.down.circle.fill", tint: .blue) }
+                Toggle(isOn: $settings.agentDoneNotices) { IconRow(title: "Claude Code and Codex finished", symbol: "checkmark.circle.fill", tint: .green) }
             }
         }
         .formStyle(.grouped)
@@ -114,7 +362,7 @@ struct GeneralSettingsView: View {
 
 // MARK: - Panels
 
-struct PanelsSettingsView: View {
+struct PanelsPane: View {
     @EnvironmentObject private var settings: SettingsStore
 
     var body: some View {
@@ -145,19 +393,6 @@ struct PanelsSettingsView: View {
             }
 
             Section {
-                Toggle("Volume", isOn: $settings.volumeHUDEnabled)
-                Toggle("Brightness", isOn: $settings.brightnessHUDEnabled)
-                Toggle("Charging and low battery", isOn: $settings.batteryActivityEnabled)
-                Toggle("Music playing", isOn: $settings.mediaActivityEnabled)
-                Toggle("Meeting about to start", isOn: $settings.meetingActivityEnabled)
-                Toggle("Agent finished a task", isOn: $settings.agentDoneNotices)
-            } header: {
-                Text("Live activities in the closed notch")
-            } footer: {
-                Text("Agent requests, timers and file drops always show.")
-            }
-
-            Section {
                 Toggle("Open the panel that suits the app you're in", isOn: $settings.contextModesEnabled)
                 ForEach($settings.contextRules) { $rule in
                     HStack {
@@ -176,7 +411,7 @@ struct PanelsSettingsView: View {
                         .accessibilityLabel("Remove \(rule.appName)")
                     }
                 }
-                Button("Add app…", action: addApp)
+                Button("Add App…", action: addApp)
             } header: {
                 Text("Context modes")
             } footer: {
@@ -224,9 +459,71 @@ struct PanelsSettingsView: View {
     }
 }
 
+// MARK: - Now Playing
+
+struct MediaPane: View {
+    @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var media: MediaController
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Show media from", selection: $settings.mediaSource) {
+                    ForEach(MediaSourcePreference.allCases) { Text($0.title).tag($0) }
+                }
+                LabeledContent("Status") {
+                    Text(media.bridgeActive ? "Reading Now Playing from every app" : "Music and Spotify only")
+                        .foregroundStyle(media.bridgeActive ? .green : .secondary)
+                }
+            } footer: {
+                Text("Any app that shows in Control Center's Now Playing works: Music, Spotify, Podcasts, Safari, Chrome, Arc, VLC, IINA and more.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Shelf and files
+
+struct ShelfPane: View {
+    @EnvironmentObject private var settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                Stepper("Holds up to \(settings.shelfLimit) files", value: $settings.shelfLimit, in: 5...100, step: 5)
+                Picker("Remove unpinned files after", selection: $settings.shelfExpiryHours) {
+                    Text("Never").tag(0)
+                    Text("1 hour").tag(1)
+                    Text("1 day").tag(24)
+                    Text("1 week").tag(168)
+                }
+            } header: {
+                Text("Shelf")
+            }
+
+            Section {
+                Toggle("Put new screenshots on the shelf", isOn: $settings.screenshotsToShelf)
+                Toggle("Put finished downloads on the shelf", isOn: $settings.downloadsToShelf)
+            } header: {
+                Text("Automatic")
+            }
+
+            Section {
+                Toggle("Keep clipboard history", isOn: $settings.clipboardEnabled)
+            } header: {
+                Text("Clipboard")
+            } footer: {
+                Text("The last 50 bits of text you copied, kept in memory only. Items password managers mark as private are skipped.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
 // MARK: - Agents
 
-struct AgentSettingsView: View {
+struct AgentsPane: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var agents: AgentServer
     @State private var portText = ""
@@ -236,7 +533,7 @@ struct AgentSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Approval server") {
+            Section {
                 Toggle("Accept approval requests from agents on this Mac", isOn: $settings.agentServerEnabled)
                 LabeledContent("Status") {
                     Text(statusText).foregroundStyle(agents.isListening ? .green : .secondary)
@@ -252,13 +549,13 @@ struct AgentSettingsView: View {
                 }
                 Toggle("Open the notch when an agent asks", isOn: $settings.openOnAgentRequest)
                 Stepper("Wait up to \(settings.agentTimeout) seconds for an answer", value: $settings.agentTimeout, in: 15...600, step: 15)
+            } header: {
+                Text("Approval server")
             }
 
-            Section("Command-line tools") {
-                Text("Installs notchcraft-ask and notchcraft-claude-hook in ~/.notchcraft/bin.")
-                    .foregroundStyle(.secondary)
+            Section {
                 HStack {
-                    Button("Install tools") {
+                    Button("Install Command-Line Tools") {
                         do {
                             let directory = try CLIInstaller.install()
                             installMessage = "Installed in \(abbreviatePath(directory.path))"
@@ -270,47 +567,33 @@ struct AgentSettingsView: View {
                         Text(installMessage).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                Text(CLIInstaller.askExample)
-                    .font(.system(size: 11, design: .monospaced))
-                    .textSelection(.enabled)
+                code(CLIInstaller.askExample)
+                code(CLIInstaller.notifyExample)
+            } header: {
+                Text("Command-line tools")
+            } footer: {
+                Text("Any script can ask for approval or post a notice to the notch.")
             }
 
-            Section("Claude Code") {
-                Text("Add this to ~/.claude/settings.json. If Notchcraft isn't running, Claude Code asks in the terminal as usual.")
-                    .foregroundStyle(.secondary)
-                Text(CLIInstaller.claudeSettingsSnippet)
-                    .font(.system(size: 11, design: .monospaced))
-                    .textSelection(.enabled)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
-                Button(copied == "snippet" ? "Copied" : "Copy snippet") {
-                    copy(CLIInstaller.claudeSettingsSnippet, tag: "snippet")
-                }
+            Section {
+                code(CLIInstaller.claudeSettingsSnippet)
+                Button(copied == "claude" ? "Copied" : "Copy") { copy(CLIInstaller.claudeSettingsSnippet, tag: "claude") }
+            } header: {
+                Text("Claude Code")
+            } footer: {
+                Text("Add this to ~/.claude/settings.json. If the app isn't running, Claude Code asks in the terminal as usual.")
             }
 
-            Section("Codex") {
-                Text("Codex can't ask for approval through a hook yet, so Notchcraft tells you when a Codex task finishes. Add this line to ~/.codex/config.toml:")
-                    .foregroundStyle(.secondary)
-                Text(CLIInstaller.codexConfigSnippet)
-                    .font(.system(size: 11, design: .monospaced))
-                    .textSelection(.enabled)
-                    .padding(8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color(nsColor: .textBackgroundColor)))
-                Button(copied == "codex" ? "Copied" : "Copy line") { copy(CLIInstaller.codexConfigSnippet, tag: "codex") }
+            Section {
+                code(CLIInstaller.codexConfigSnippet)
+                Button(copied == "codex" ? "Copied" : "Copy") { copy(CLIInstaller.codexConfigSnippet, tag: "codex") }
+            } header: {
+                Text("Codex")
+            } footer: {
+                Text("Codex can't ask for approval through a hook yet, so you get a notice when a task finishes.")
             }
 
-            Section("Notices from any script") {
-                Text(CLIInstaller.notifyExample)
-                    .font(.system(size: 11, design: .monospaced))
-                    .textSelection(.enabled)
-                Text("Shows a short notice in the closed notch. Good for builds, deploys and long scripts.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section("Security") {
+            Section {
                 LabeledContent("Token") {
                     Text(showToken ? agents.token : String(repeating: "•", count: 20))
                         .font(.system(size: 11, design: .monospaced))
@@ -323,13 +606,23 @@ struct AgentSettingsView: View {
                     Button(copied == "token" ? "Copied" : "Copy") { copy(agents.token, tag: "token") }
                     Button("Regenerate") { agents.regenerateToken() }
                 }
-                Text("Notchcraft only listens on 127.0.0.1, refuses requests from web pages, and every request must carry this token.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            } header: {
+                Text("Security")
+            } footer: {
+                Text("The server only listens on this Mac, refuses requests from web pages, and every request must carry this token.")
             }
         }
         .formStyle(.grouped)
         .onAppear { portText = String(settings.agentPort) }
+    }
+
+    private func code(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11, design: .monospaced))
+            .textSelection(.enabled)
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
     }
 
     private var statusText: String {
@@ -353,22 +646,25 @@ struct AgentSettingsView: View {
     }
 }
 
-// MARK: - Focus
+// MARK: - Timers and Focus
 
-struct FocusSettingsView: View {
+struct TimersPane: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var focus: FocusTimer
 
     var body: some View {
         Form {
-            Section("Pomodoro") {
+            Section {
                 Stepper("Focus: \(settings.focusMinutes) minutes", value: $settings.focusMinutes, in: 5...180, step: 5)
                 Stepper("Short break: \(settings.shortBreakMinutes) minutes", value: $settings.shortBreakMinutes, in: 1...30)
                 Stepper("Long break: \(settings.longBreakMinutes) minutes", value: $settings.longBreakMinutes, in: 5...60, step: 5)
                 Stepper("Long break after every \(settings.longBreakEvery) sessions", value: $settings.longBreakEvery, in: 2...8)
                 Toggle("Start the next phase automatically", isOn: $settings.pomodoroAutoAdvance)
+            } header: {
+                Text("Pomodoro")
             }
             .disabled(focus.isActive)
+
             Section {
                 TextField("When a focus session starts", text: $settings.focusStartShortcut, prompt: Text("Shortcut name, e.g. Focus On"))
                 TextField("When a focus session ends", text: $settings.focusEndShortcut, prompt: Text("Shortcut name, e.g. Focus Off"))
@@ -384,7 +680,7 @@ struct FocusSettingsView: View {
 
 // MARK: - Launcher
 
-struct LauncherSettingsView: View {
+struct LauncherPane: View {
     @EnvironmentObject private var launch: LaunchStore
     @State private var linkTitle = ""
     @State private var linkURL = ""
@@ -467,34 +763,24 @@ struct LauncherSettingsView: View {
 
 // MARK: - About
 
-struct AboutView: View {
-    private var version: String {
-        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
-        switch (short, build) {
-        case let (short?, build?): return "Version \(short) (\(build))"
-        case let (short?, nil): return "Version \(short)"
-        default: return "Development build"
-        }
-    }
-
+struct AboutPane: View {
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
-                .frame(width: 96, height: 96)
+                .frame(width: 112, height: 112)
                 .accessibilityHidden(true)
-            Text("Notchcraft").font(.system(size: 26, weight: .bold))
-            Text(version).foregroundStyle(.secondary)
-            Text("The top of your Mac, put to work. Free and open source under the MIT License.")
+            Text(AppInfo.name).font(.system(size: 28, weight: .bold))
+            Text(AppInfo.version).foregroundStyle(.secondary)
+            Text("The notch, as a Dynamic Island for your Mac. Free and open source under the MIT License.")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: 360)
-            Text("Notchcraft is an independent project and isn't affiliated with Apple or any other notch app.")
+                .frame(maxWidth: 380)
+            Text("An independent project, not affiliated with Apple or any other notch app.")
                 .font(.caption)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.tertiary)
-                .frame(maxWidth: 360)
+                .frame(maxWidth: 380)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()

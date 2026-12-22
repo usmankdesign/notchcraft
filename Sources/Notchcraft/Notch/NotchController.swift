@@ -13,7 +13,9 @@ final class NotchPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
-        level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
+        // Above the menu bar and its status items (which macOS draws above ordinary floating windows),
+        // but below menus, so a right-click menu inside the notch still appears on top.
+        level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         isMovable = false
         isReleasedWhenClosed = false
@@ -157,11 +159,17 @@ final class NotchController {
                 try? await Task.sleep(for: .milliseconds(320))
                 guard let self, !Task.isCancelled else { return }
                 self.closeTask = nil
-                if !self.vm.isPinned && !self.hitRect().contains(NSEvent.mouseLocation) {
+                if !self.vm.isPinned && !self.hitRect().contains(NSEvent.mouseLocation) && !self.isTyping {
                     self.close()
                 }
             }
         }
+    }
+
+    /// While a text field in the notch is being edited, leaving with the pointer doesn't close it.
+    private var isTyping: Bool {
+        guard services.settings.keepOpenWhileTyping, panel.isKeyWindow else { return false }
+        return panel.firstResponder is NSTextView
     }
 
     /// Where the pointer counts as "on the notch", in screen coordinates.
@@ -171,6 +179,9 @@ final class NotchController {
             return geometry.rectOnScreen(size: vm.openSize).insetBy(dx: -12, dy: -12)
         }
         var size = vm.closedSize
+        if vm.secondaryActivity != nil {
+            size.width += (vm.bubbleDiameter + NotchViewModel.bubbleGap) * 2
+        }
         if vm.isFileDragging {
             size.width += 160
             size.height += 60

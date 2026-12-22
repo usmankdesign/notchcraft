@@ -16,6 +16,7 @@ final class Services {
     let launch: LaunchStore
     let system: SystemMonitor
     let notices: NoticeCenter
+    let events: SystemEvents
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -23,7 +24,7 @@ final class Services {
     init() {
         let settings = SettingsStore()
         self.settings = settings
-        media = MediaController()
+        media = MediaController(settings: settings)
         calendar = CalendarService()
         shelf = ShelfStore(settings: settings)
         agents = AgentServer(settings: settings)
@@ -34,6 +35,7 @@ final class Services {
         launch = LaunchStore()
         system = SystemMonitor(settings: settings)
         notices = NoticeCenter()
+        events = SystemEvents(settings: settings)
     }
 
     func start() {
@@ -43,6 +45,7 @@ final class Services {
         notes.load()
         launch.load()
         system.start()
+        events.start()
         clipboard.setEnabled(settings.clipboardEnabled)
         if settings.agentServerEnabled {
             agents.start(port: settings.agentPort)
@@ -50,17 +53,22 @@ final class Services {
 
         let notices = self.notices
         agents.onNotice = { title, detail, symbol in
-            notices.show(title, detail: detail, symbol: symbol, tint: .mint, seconds: 5)
+            notices.show(title, detail: detail, symbol: symbol, tint: .mint, style: .banner, seconds: 5)
         }
         shelf.onNotice = { title, detail, symbol in
             notices.show(title, detail: detail, symbol: symbol, tint: .accent, seconds: 4)
         }
         timers.onFinish = { countdown in
-            notices.show("\(countdown.label) timer done", symbol: "timer", tint: .accent, seconds: 6)
+            notices.show("Timer done", detail: countdown.label, symbol: "timer", tint: .orange, style: .banner, seconds: 6)
         }
         system.onPluggedIn = { battery in
-            notices.show("Charging", detail: "\(battery.level)%", symbol: "bolt.fill", tint: .mint, seconds: 3)
+            notices.show("Charging", detail: "\(battery.level)%", symbol: "battery.100percent.bolt", tint: .mint, style: .banner, progress: Double(battery.level) / 100, seconds: 3)
         }
+        events.onNotice = { title, detail, symbol, tint, style, image, file in
+            notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, fileURL: file, seconds: style == .banner ? 4 : 2)
+        }
+        let shelf = self.shelf
+        events.onNewFile = { url in shelf.add([url]) }
         system.onLowBattery = { battery in
             notices.show("Low battery", detail: "\(battery.level)% left", symbol: "battery.25percent", tint: .red, seconds: 5)
         }
@@ -85,6 +93,7 @@ final class Services {
         agents.stop()
         media.stop()
         system.stop()
+        events.stop()
         camera.stop()
         clipboard.setEnabled(false)
     }

@@ -13,26 +13,35 @@ APP="$ROOT/build/Notchcraft.app"
 
 if [ "${UNIVERSAL:-0}" = "1" ]; then
   swift build -c release --arch arm64 --arch x86_64
-  BIN="$ROOT/.build/apple/Products/Release/Notchcraft"
+  PRODUCTS="$ROOT/.build/apple/Products/Release"
 else
   swift build -c release
-  BIN="$(swift build -c release --show-bin-path)/Notchcraft"
+  PRODUCTS="$(swift build -c release --show-bin-path)"
 fi
+BIN="$PRODUCTS/Notchcraft"
+BRIDGE="$PRODUCTS/libMediaRemoteBridge.dylib"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Notchcraft"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+if [ -f "$BRIDGE" ]; then
+  cp "$BRIDGE" "$APP/Contents/Resources/libMediaRemoteBridge.dylib"
+else
+  echo "warning: libMediaRemoteBridge.dylib not found; Now Playing will cover Music and Spotify only" >&2
+fi
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
   cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
   /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist" 2>/dev/null || true
 fi
 
 if [ -n "${SIGN_IDENTITY:-}" ]; then
+  [ -f "$APP/Contents/Resources/libMediaRemoteBridge.dylib" ] && codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP/Contents/Resources/libMediaRemoteBridge.dylib"
   codesign --force --options runtime --timestamp \
     --entitlements "$ROOT/Resources/Notchcraft.entitlements" \
     --sign "$SIGN_IDENTITY" "$APP"
 else
+  [ -f "$APP/Contents/Resources/libMediaRemoteBridge.dylib" ] && codesign --force --sign - "$APP/Contents/Resources/libMediaRemoteBridge.dylib"
   codesign --force --sign - "$APP"
 fi
 

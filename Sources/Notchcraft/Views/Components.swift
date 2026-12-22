@@ -1,17 +1,20 @@
 import AppKit
 import SwiftUI
 
+/// macOS system colors, so the notch follows the accent color chosen in System Settings › Appearance.
 enum Theme {
-    static let accent = Color(red: 1.0, green: 0.353, blue: 0.122)   // #FF5A1F
-    static let mint = Color(red: 0.486, green: 0.878, blue: 0.639)   // #7CE0A3
+    static var accent: Color { Color(nsColor: .controlAccentColor) }
+    static let mint = Color(nsColor: .systemGreen)
+    static let red = Color(nsColor: .systemRed)
+    static let blue = Color(nsColor: .systemBlue)
+    static let yellow = Color(nsColor: .systemYellow)
+    static let orange = Color(nsColor: .systemOrange)
     static let surface = Color.white.opacity(0.08)
-    static let surfaceStrong = Color.white.opacity(0.15)
-    static let secondary = Color.white.opacity(0.66)
-    static let tertiary = Color.white.opacity(0.48)
-    static let red = Color(red: 1.0, green: 0.27, blue: 0.23)       // iOS system red, dark
-    static let blue = Color(red: 0.04, green: 0.52, blue: 1.0)      // iOS system blue, dark
-    static let yellow = Color(red: 1.0, green: 0.84, blue: 0.04)
-    static let card = Color.white.opacity(0.075)
+    static let surfaceStrong = Color.white.opacity(0.16)
+    static let secondary = Color.white.opacity(0.62)
+    static let tertiary = Color.white.opacity(0.45)
+    static let card = Color.white.opacity(0.07)
+    static let separator = Color.white.opacity(0.09)
 
     static func tint(_ tint: NoticeCenter.NoticeTint) -> Color {
         switch tint {
@@ -20,7 +23,25 @@ enum Theme {
         case .blue: blue
         case .red: red
         case .yellow: yellow
+        case .orange: orange
+        case .white: .white
         }
+    }
+}
+
+extension View {
+    /// Liquid Glass on macOS 26 and later when built with that SDK; a frosted material otherwise.
+    @ViewBuilder
+    func notchGlass<S: Shape>(in shape: S) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            self.glassEffect(.regular, in: shape)
+        } else {
+            self.background(VisualEffectBackground().clipShape(shape))
+        }
+        #else
+        self.background(VisualEffectBackground().clipShape(shape))
+        #endif
     }
 }
 
@@ -64,36 +85,21 @@ struct LevelBar: View {
     }
 }
 
-/// An iOS-style segmented control.
+/// The native macOS segmented control.
 struct SegmentedPicker<Value: Hashable>: View {
     let options: [(Value, String)]
     @Binding var selection: Value
-    @Namespace private var namespace
 
     var body: some View {
-        HStack(spacing: 2) {
+        Picker("", selection: $selection) {
             ForEach(options, id: \.0) { option in
-                Button {
-                    withAnimation(.spring(duration: 0.3, bounce: 0.15)) { selection = option.0 }
-                } label: {
-                    Text(option.1)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(selection == option.0 ? Color.black : Theme.secondary)
-                        .padding(.horizontal, 12)
-                        .frame(height: 24)
-                        .background {
-                            if selection == option.0 {
-                                Capsule().fill(Color.white).matchedGeometryEffect(id: "segment", in: namespace)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selection == option.0 ? .isSelected : [])
+                Text(option.1).tag(option.0)
             }
         }
-        .padding(2)
-        .background(Capsule().fill(Theme.surface))
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .controlSize(.small)
+        .fixedSize()
     }
 }
 
@@ -136,26 +142,42 @@ struct NotchShape: Shape {
     }
 }
 
+/// A macOS-style push button for the dark notch: a capsule, with the system accent for primary actions.
 struct PillButtonStyle: ButtonStyle {
     enum Kind { case accent, mint, neutral }
     var kind: Kind = .neutral
 
     func makeBody(configuration: Configuration) -> some View {
+        PillButtonBody(configuration: configuration, kind: kind)
+    }
+}
+
+private struct PillButtonBody: View {
+    let configuration: ButtonStyle.Configuration
+    let kind: PillButtonStyle.Kind
+    @State private var isHovering = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
         configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .padding(.horizontal, 14)
-            .frame(minHeight: 30)
-            .foregroundStyle(kind == .neutral ? Color.white : Color.black)
+            .font(.system(size: 12, weight: .semibold))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 26)
+            .foregroundStyle(.white)
             .background(Capsule().fill(fill))
-            .opacity(configuration.isPressed ? 0.72 : 1)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(kind == .neutral ? 0.08 : 0), lineWidth: 0.5))
+            .brightness(configuration.isPressed ? -0.08 : (isHovering ? 0.06 : 0))
+            .opacity(isEnabled ? 1 : 0.45)
             .contentShape(Capsule())
+            .onHover { isHovering = $0 }
+            .animation(.easeOut(duration: 0.12), value: isHovering)
     }
 
     private var fill: Color {
         switch kind {
         case .accent: Theme.accent
         case .mint: Theme.mint
-        case .neutral: Theme.surfaceStrong
+        case .neutral: Color.white.opacity(0.14)
         }
     }
 }
@@ -172,6 +194,7 @@ struct IconButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.42, weight: .semibold))
+                .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(filled ? Color.black : tint)
                 .frame(width: size, height: size)
                 .background(Circle().fill(filled ? Color.white : Theme.surface))

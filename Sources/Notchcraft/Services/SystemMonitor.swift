@@ -199,28 +199,47 @@ final class SystemMonitor: ObservableObject {
     }
 }
 
-/// Short messages that appear in the closed notch for a few seconds, like a banner on iPhone.
+/// Short alerts in the closed notch, like the Dynamic Island's system alerts.
+/// A compact notice sits beside the camera; a banner grows the notch to show a title, detail and picture.
 @MainActor
 final class NoticeCenter: ObservableObject {
+    enum Style { case compact, banner }
+
     struct Notice: Identifiable, Equatable {
         let id = UUID()
         let symbol: String
         let title: String
         let detail: String?
         let tint: NoticeTint
+        let style: Style
+        let image: NSImage?
+        let fileURL: URL?
+        let progress: Double?
+
+        static func == (lhs: Notice, rhs: Notice) -> Bool { lhs.id == rhs.id }
     }
 
-    enum NoticeTint: String { case accent, mint, blue, red, yellow }
+    enum NoticeTint: String { case accent, mint, blue, red, yellow, orange, white }
 
     @Published private(set) var current: Notice?
     @Published private(set) var recent: [Notice] = []
     private var task: Task<Void, Never>?
 
-    func show(_ title: String, detail: String? = nil, symbol: String = "bell.fill", tint: NoticeTint = .accent, seconds: Double = 4) {
-        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint)
+    func show(
+        _ title: String,
+        detail: String? = nil,
+        symbol: String = "bell.fill",
+        tint: NoticeTint = .accent,
+        style: Style = .compact,
+        image: NSImage? = nil,
+        fileURL: URL? = nil,
+        progress: Double? = nil,
+        seconds: Double = 4
+    ) {
+        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint, style: style, image: image, fileURL: fileURL, progress: progress)
         current = notice
         recent.insert(notice, at: 0)
-        if recent.count > 15 { recent.removeLast(recent.count - 15) }
+        if recent.count > 20 { recent.removeLast(recent.count - 20) }
         task?.cancel()
         task = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))

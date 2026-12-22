@@ -102,6 +102,21 @@ final class SettingsStore: ObservableObject {
         static let mediaActivity = "mediaActivityEnabled"
         static let meetingActivity = "meetingActivityEnabled"
         static let onboarded = "hasOnboarded"
+        static let mediaSource = "mediaSource"
+        static let capsLockActivity = "capsLockActivity"
+        static let privacyIndicators = "privacyIndicators"
+        static let audioDeviceActivity = "audioDeviceActivity"
+        static let inputSourceActivity = "inputSourceActivity"
+        static let networkActivity = "networkActivity"
+        static let screenshotActivity = "screenshotActivity"
+        static let screenshotsToShelf = "screenshotsToShelf"
+        static let downloadActivity = "downloadActivity"
+        static let downloadsToShelf = "downloadsToShelf"
+        static let twoActivities = "twoActivities"
+        static let keepOpenWhileTyping = "keepOpenWhileTyping"
+        static let hideInFullScreen = "hideInFullScreen"
+        static let notchWidthAdjust = "notchWidthAdjust"
+        static let notchHeightAdjust = "notchHeightAdjust"
     }
 
     static let defaultContextRules: [ContextRule] = [
@@ -150,6 +165,21 @@ final class SettingsStore: ObservableObject {
     @Published var mediaActivityEnabled: Bool { didSet { defaults.set(mediaActivityEnabled, forKey: Key.mediaActivity) } }
     @Published var meetingActivityEnabled: Bool { didSet { defaults.set(meetingActivityEnabled, forKey: Key.meetingActivity) } }
     @Published var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: Key.onboarded) } }
+    @Published var mediaSource: MediaSourcePreference { didSet { defaults.set(mediaSource.rawValue, forKey: Key.mediaSource) } }
+    @Published var capsLockActivity: Bool { didSet { defaults.set(capsLockActivity, forKey: Key.capsLockActivity) } }
+    @Published var privacyIndicators: Bool { didSet { defaults.set(privacyIndicators, forKey: Key.privacyIndicators) } }
+    @Published var audioDeviceActivity: Bool { didSet { defaults.set(audioDeviceActivity, forKey: Key.audioDeviceActivity) } }
+    @Published var inputSourceActivity: Bool { didSet { defaults.set(inputSourceActivity, forKey: Key.inputSourceActivity) } }
+    @Published var networkActivity: Bool { didSet { defaults.set(networkActivity, forKey: Key.networkActivity) } }
+    @Published var screenshotActivity: Bool { didSet { defaults.set(screenshotActivity, forKey: Key.screenshotActivity) } }
+    @Published var screenshotsToShelf: Bool { didSet { defaults.set(screenshotsToShelf, forKey: Key.screenshotsToShelf) } }
+    @Published var downloadActivity: Bool { didSet { defaults.set(downloadActivity, forKey: Key.downloadActivity) } }
+    @Published var downloadsToShelf: Bool { didSet { defaults.set(downloadsToShelf, forKey: Key.downloadsToShelf) } }
+    @Published var twoActivities: Bool { didSet { defaults.set(twoActivities, forKey: Key.twoActivities) } }
+    @Published var keepOpenWhileTyping: Bool { didSet { defaults.set(keepOpenWhileTyping, forKey: Key.keepOpenWhileTyping) } }
+    @Published var hideInFullScreen: Bool { didSet { defaults.set(hideInFullScreen, forKey: Key.hideInFullScreen) } }
+    @Published var notchWidthAdjust: Double { didSet { defaults.set(notchWidthAdjust, forKey: Key.notchWidthAdjust) } }
+    @Published var notchHeightAdjust: Double { didSet { defaults.set(notchHeightAdjust, forKey: Key.notchHeightAdjust) } }
 
     init() {
         let d = UserDefaults.standard
@@ -183,7 +213,22 @@ final class SettingsStore: ObservableObject {
             Key.batteryActivity: true,
             Key.mediaActivity: true,
             Key.meetingActivity: true,
-            Key.onboarded: false
+            Key.onboarded: false,
+            Key.mediaSource: MediaSourcePreference.automatic.rawValue,
+            Key.capsLockActivity: true,
+            Key.privacyIndicators: true,
+            Key.audioDeviceActivity: true,
+            Key.inputSourceActivity: true,
+            Key.networkActivity: true,
+            Key.screenshotActivity: true,
+            Key.screenshotsToShelf: true,
+            Key.downloadActivity: true,
+            Key.downloadsToShelf: false,
+            Key.twoActivities: true,
+            Key.keepOpenWhileTyping: true,
+            Key.hideInFullScreen: false,
+            Key.notchWidthAdjust: 0.0,
+            Key.notchHeightAdjust: 0.0
         ])
 
         openOnHover = d.bool(forKey: Key.openOnHover)
@@ -227,6 +272,21 @@ final class SettingsStore: ObservableObject {
         mediaActivityEnabled = d.bool(forKey: Key.mediaActivity)
         meetingActivityEnabled = d.bool(forKey: Key.meetingActivity)
         hasOnboarded = d.bool(forKey: Key.onboarded)
+        mediaSource = MediaSourcePreference(rawValue: d.string(forKey: Key.mediaSource) ?? "") ?? .automatic
+        capsLockActivity = d.bool(forKey: Key.capsLockActivity)
+        privacyIndicators = d.bool(forKey: Key.privacyIndicators)
+        audioDeviceActivity = d.bool(forKey: Key.audioDeviceActivity)
+        inputSourceActivity = d.bool(forKey: Key.inputSourceActivity)
+        networkActivity = d.bool(forKey: Key.networkActivity)
+        screenshotActivity = d.bool(forKey: Key.screenshotActivity)
+        screenshotsToShelf = d.bool(forKey: Key.screenshotsToShelf)
+        downloadActivity = d.bool(forKey: Key.downloadActivity)
+        downloadsToShelf = d.bool(forKey: Key.downloadsToShelf)
+        twoActivities = d.bool(forKey: Key.twoActivities)
+        keepOpenWhileTyping = d.bool(forKey: Key.keepOpenWhileTyping)
+        hideInFullScreen = d.bool(forKey: Key.hideInFullScreen)
+        notchWidthAdjust = d.double(forKey: Key.notchWidthAdjust)
+        notchHeightAdjust = d.double(forKey: Key.notchHeightAdjust)
     }
 
     // MARK: Launch at login

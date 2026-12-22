@@ -60,7 +60,7 @@ final class AppCoordinator {
             guard let self else { return }
             let title = phase == .focus ? "Focus session done" : "Break's over"
             let detail = phase == .focus ? "Time for a break" : "Back to it"
-            self.services.notices.show(title, detail: detail, symbol: phase == .focus ? "checkmark.seal.fill" : "brain.head.profile", tint: .mint, seconds: 6)
+            self.services.notices.show(title, detail: detail, symbol: phase == .focus ? "checkmark.seal.fill" : "brain.head.profile", tint: .mint, style: .banner, seconds: 6)
         }
     }
 

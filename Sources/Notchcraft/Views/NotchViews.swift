@@ -20,6 +20,7 @@ struct NotchContainerView: View {
             .environmentObject(services.launch)
             .environmentObject(services.system)
             .environmentObject(services.notices)
+            .environmentObject(services.events)
     }
 }
 
@@ -34,65 +35,144 @@ struct NotchRootView: View {
     @EnvironmentObject private var calendar: CalendarService
     @EnvironmentObject private var system: SystemMonitor
     @EnvironmentObject private var notices: NoticeCenter
+    @EnvironmentObject private var events: SystemEvents
 
     var body: some View {
         let size = vm.currentSize
         let shape = NotchShape(
             topRadius: vm.isOpen ? NotchGeometry.openTopRadius : NotchGeometry.closedTopRadius,
-            bottomRadius: vm.isOpen ? NotchGeometry.openBottomRadius : NotchGeometry.closedBottomRadius
+            bottomRadius: vm.isOpen ? NotchGeometry.openBottomRadius : bottomRadius
         )
         let glass = vm.isOpen && settings.style == .glass
+        let activity = vm.liveActivity
+        let secondary = vm.isOpen ? nil : vm.secondaryActivity
 
         VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                if vm.isOpen {
-                    ExpandedNotchView(vm: vm)
-                        .padding(.horizontal, NotchGeometry.openTopRadius)
-                        .transition(.blurReplace)
-                } else {
-                    ClosedNotchView(vm: vm, activity: vm.liveActivity)
-                        .transition(.blurReplace)
-                        .contentShape(Rectangle())
-                        .onTapGesture { vm.open() }
+            HStack(alignment: .top, spacing: NotchViewModel.bubbleGap) {
+                // Keeps the notch centred when the detached bubble shows on the right.
+                if secondary != nil {
+                    Color.clear.frame(width: vm.bubbleDiameter, height: 1)
                 }
-            }
-            .frame(width: size.width, height: size.height, alignment: .top)
-            .background {
-                if glass {
-                    ZStack {
-                        VisualEffectBackground()
-                        Color.black.opacity(0.32)
+
+                ZStack(alignment: .top) {
+                    if vm.isOpen {
+                        ExpandedNotchView(vm: vm)
+                            .padding(.horizontal, NotchGeometry.openTopRadius)
+                            .transition(.blurReplace)
+                    } else {
+                        ClosedNotchView(vm: vm, activity: activity)
+                            .transition(.blurReplace)
+                            .contentShape(Rectangle())
+                            .onTapGesture { vm.activate(activity) }
                     }
-                } else {
-                    Color.black
+                }
+                .frame(width: size.width, height: size.height, alignment: .top)
+                .background {
+                    if glass {
+                        Color.black.opacity(0.28).notchGlass(in: shape)
+                    } else {
+                        Color.black
+                    }
+                }
+                .clipShape(shape)
+                .overlay {
+                    if glass {
+                        shape.stroke(Color.white.opacity(0.12), lineWidth: 0.5)
+                    }
+                }
+                .background(
+                    shape
+                        .fill(Color.black.opacity(glass ? 0.01 : 1))
+                        .shadow(color: .black.opacity(vm.isOpen ? 0.5 : 0), radius: 24, y: 12)
+                        .shadow(color: .black.opacity(vm.isOpen ? 0.25 : 0), radius: 4, y: 2)
+                )
+                .contentShape(shape)
+                .opacity(vm.isOpen || vm.showsClosedBody ? 1 : 0)
+                .onDrop(of: [UTType.fileURL], isTargeted: $vm.isDropTargeted) { providers in
+                    vm.handleDrop(providers)
+                }
+                .onExitCommand { vm.close() }
+
+                if let secondary {
+                    MinimalBubble(vm: vm, activity: secondary)
+                        .transition(.scale(scale: 0.3, anchor: .leading).combined(with: .opacity))
                 }
             }
-            .clipShape(shape)
-            .overlay {
-                if glass {
-                    shape.stroke(Color.white.opacity(0.12), lineWidth: 1)
-                }
-            }
-            .background(
-                shape
-                    .fill(Color.black.opacity(glass ? 0.01 : 1))
-                    .shadow(color: .black.opacity(vm.isOpen ? 0.5 : 0), radius: 24, y: 12)
-                    .shadow(color: .black.opacity(vm.isOpen ? 0.25 : 0), radius: 4, y: 2)
-            )
-            .contentShape(shape)
-            .opacity(vm.isOpen || vm.showsClosedBody ? 1 : 0)
-            .onDrop(of: [UTType.fileURL], isTargeted: $vm.isDropTargeted) { providers in
-                vm.handleDrop(providers)
-            }
-            .onExitCommand { vm.close() }
 
             Spacer(minLength: 0)
         }
         .frame(width: vm.geometry.windowSize.width, height: vm.geometry.windowSize.height, alignment: .top)
         .animation(vm.animation, value: vm.isOpen)
-        .animation(vm.animation, value: vm.liveActivity)
+        .animation(vm.animation, value: activity)
+        .animation(vm.animation, value: secondary)
         .animation(vm.animation, value: settings.size)
+        .animation(vm.animation, value: vm.showsPrivacyDots)
         .environment(\.colorScheme, .dark)
+    }
+
+    private var bottomRadius: CGFloat {
+        if case .banner = vm.liveActivity { return 22 }
+        return NotchGeometry.closedBottomRadius
+    }
+}
+
+/// The detached second activity, a small black circle beside the notch.
+struct MinimalBubble: View {
+    @ObservedObject var vm: NotchViewModel
+    let activity: LiveActivity
+    @EnvironmentObject private var media: MediaController
+    @EnvironmentObject private var focus: FocusTimer
+    @EnvironmentObject private var timers: QuickTimers
+
+    var body: some View {
+        let diameter = vm.bubbleDiameter
+        ZStack {
+            Circle().fill(Color.black)
+            content
+        }
+        .frame(width: diameter, height: diameter)
+        .contentShape(Circle())
+        .onTapGesture { vm.activate(activity) }
+        .help("Show")
+    }
+
+    @ViewBuilder private var content: some View {
+        let inner = vm.bubbleDiameter * 0.62
+        switch activity {
+        case .media:
+            ArtworkView(image: media.artwork, size: inner, radius: inner / 2)
+        case .focus:
+            ProgressRing(progress: focus.progress, tint: Theme.mint, lineWidth: 2.5)
+                .frame(width: inner, height: inner)
+        case .timer:
+            if let next = timers.nextToFinish {
+                ProgressRing(progress: 1 - next.remaining(at: timers.tick) / max(1, next.duration), tint: Theme.orange, lineWidth: 2.5)
+                    .frame(width: inner, height: inner)
+            }
+        case .agent:
+            Image(systemName: "terminal.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.mint)
+        case .meeting:
+            Image(systemName: "video.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
+        default:
+            EmptyView()
+        }
+    }
+}
+
+struct ProgressRing: View {
+    let progress: Double
+    let tint: Color
+    var lineWidth: CGFloat = 3
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(tint.opacity(0.25), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: min(1, max(0, progress)))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .animation(.linear(duration: 0.5), value: progress)
     }
 }
 
@@ -104,24 +184,47 @@ struct ClosedNotchView: View {
     @EnvironmentObject private var media: MediaController
     @EnvironmentObject private var focus: FocusTimer
     @EnvironmentObject private var timers: QuickTimers
+    @EnvironmentObject private var events: SystemEvents
 
     var body: some View {
-        let base = vm.geometry.closedSize
-        HStack(spacing: 0) {
-            leading
-                .padding(.leading, 9)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Color.clear.frame(width: base.width)
-            trailing
+        let base = vm.baseSize
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                leading
+                    .padding(.leading, 9)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Color.clear.frame(width: base.width)
+                HStack(spacing: 6) {
+                    trailing
+                    if vm.showsPrivacyDots { privacyDots }
+                }
                 .padding(.trailing, 9)
                 .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .frame(height: base.height)
+
+            if case .banner(let notice) = activity {
+                BannerContent(notice: notice)
+                    .padding(.horizontal, NotchGeometry.closedTopRadius + 14)
+                    .frame(height: NotchViewModel.bannerExtraHeight - 6, alignment: .top)
+                    .transition(.blurReplace)
+            }
         }
         .padding(.horizontal, NotchGeometry.closedTopRadius)
-        .frame(height: vm.closedSize.height)
+        .frame(height: vm.closedSize.height, alignment: .top)
         .font(.system(size: 12, weight: .semibold, design: .rounded))
         .foregroundStyle(.white)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
+    }
+
+    /// Green for the camera, orange for the microphone, as on iPhone and in Control Center.
+    private var privacyDots: some View {
+        HStack(spacing: 3) {
+            if events.cameraInUse { Circle().fill(Theme.mint).frame(width: 6, height: 6) }
+            if events.microphoneInUse { Circle().fill(Theme.orange).frame(width: 6, height: 6) }
+        }
+        .accessibilityLabel(events.cameraInUse ? "Camera in use" : "Microphone in use")
     }
 
     @ViewBuilder private var leading: some View {
@@ -136,6 +239,8 @@ struct ClosedNotchView: View {
             Image(systemName: notice.symbol)
                 .foregroundStyle(Theme.tint(notice.tint))
                 .symbolEffect(.bounce, value: notice.id)
+        case .banner:
+            EmptyView()
         case .drop:
             Image(systemName: "tray.and.arrow.down.fill").foregroundStyle(Theme.accent)
         case .agent:
@@ -148,7 +253,7 @@ struct ClosedNotchView: View {
         case .meeting:
             Image(systemName: "video.fill").foregroundStyle(Theme.accent)
         case .media:
-            ArtworkView(image: media.artwork, size: 20, radius: 6)
+            ArtworkView(image: media.artwork ?? media.appIcon(), size: 20, radius: 6)
         }
     }
 
@@ -164,6 +269,8 @@ struct ClosedNotchView: View {
                 .lineLimit(1)
                 .foregroundStyle(.white)
                 .frame(maxWidth: 118, alignment: .trailing)
+        case .banner:
+            EmptyView()
         case .drop:
             Text("Drop").foregroundStyle(Theme.accent)
         case .agent(let count):
@@ -207,12 +314,54 @@ struct ClosedNotchView: View {
         case .none: "Notchcraft"
         case .hud(let hud): "\(hud.kind == .volume ? "Volume" : "Brightness") \(Int(hud.level * 100)) percent"
         case .notice(let notice): notice.title
+        case .banner(let notice): [notice.title, notice.detail].compactMap { $0 }.joined(separator: ", ")
         case .drop: "Drop files to add them to the shelf"
         case .agent(let count): "\(count) agent request waiting"
         case .focus: "\(focus.phase.title), \(formatClock(focus.remaining)) left"
         case .timer: "Timer running"
         case .meeting(let minutes): "Next event in \(minutes) minutes"
         case .media: "Now playing \(media.nowPlaying?.title ?? "")"
+        }
+    }
+}
+
+/// The expanded alert, like the Dynamic Island growing for AirPods, Apple Pay or a timer.
+struct BannerContent: View {
+    let notice: NoticeCenter.Notice
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let image = notice.image {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: 40, height: 40)
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .onDrag { notice.fileURL.flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider() }
+            } else {
+                Image(systemName: notice.symbol)
+                    .font(.system(size: 22, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(Theme.tint(notice.tint))
+                    .symbolEffect(.bounce, value: notice.id)
+                    .frame(width: 40, height: 40)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(notice.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                if let detail = notice.detail {
+                    Text(detail)
+                        .font(.system(size: 11, weight: .regular))
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            if let progress = notice.progress {
+                ProgressRing(progress: progress, tint: Theme.tint(notice.tint), lineWidth: 3.5)
+                    .frame(width: 28, height: 28)
+            }
         }
     }
 }
@@ -243,7 +392,7 @@ struct ExpandedNotchView: View {
 
     /// Tabs sit to the left of the camera, status and controls to its right.
     private var header: some View {
-        let cameraGap = vm.geometry.hasHardwareNotch ? vm.geometry.closedSize.width + 20 : 20
+        let cameraGap = vm.geometry.hasHardwareNotch ? vm.baseSize.width + 20 : 20
         let sideWidth = max(120, (vm.openSize.width - NotchGeometry.openTopRadius * 2 - 36 - cameraGap) / 2)
         return HStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -273,7 +422,7 @@ struct ExpandedNotchView: View {
             }
             .frame(width: sideWidth, alignment: .trailing)
         }
-        .frame(height: max(vm.geometry.closedSize.height, 30))
+        .frame(height: max(vm.baseSize.height, 30))
     }
 
     private func badge(for tab: NotchTab) -> Int {
