@@ -28,6 +28,23 @@ final class NotchPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    /// The notch never activates the app, so every click would be a "first click" that scroll views,
+    /// lists and text fields ignore. Becoming key on mouse-down (without activating the app) lets
+    /// every control respond to the first click.
+    override func sendEvent(_ event: NSEvent) {
+        if (event.type == .leftMouseDown || event.type == .rightMouseDown) && !isKeyWindow {
+            makeKey()
+        }
+        super.sendEvent(event)
+    }
+
+    /// Hands the keyboard back to the app the user was in.
+    func giveUpKey() {
+        guard isKeyWindow else { return }
+        orderOut(nil)
+        orderFrontRegardless()
+    }
+
     /// AppKit normally pushes windows below the menu bar. The notch has to sit flush with the top edge.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
         frameRect
@@ -231,6 +248,7 @@ final class NotchController {
             vm.isPinned = false
         }
         panel.ignoresMouseEvents = !hitRect().contains(NSEvent.mouseLocation)
+        panel.giveUpKey()
     }
 
     func toggleFromKeyboard() {
