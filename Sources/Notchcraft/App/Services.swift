@@ -22,6 +22,8 @@ final class Services {
     let weather = WeatherService()
     let toggles = QuickToggles()
     let shortcuts = ShortcutsStore()
+    let reminders = RemindersStore()
+    let batteries = DeviceBatteries()
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -83,7 +85,18 @@ final class Services {
         shortcuts.onNotice = { title, detail, symbol in
             notices.show(title, detail: detail, symbol: symbol, tint: .mint, seconds: 2.5)
         }
+        let settingsRef = settings
         shortcuts.reload()
+        if settings.remindersSync { reminders.start() }
+        batteries.start()
+        batteries.onLowBattery = { device, level in
+            guard settingsRef.deviceBatteryAlerts else { return }
+            notices.show("\(device.name) is low", detail: "\(level)% left", symbol: device.symbol, tint: .red, style: .banner, seconds: 5)
+        }
+        media.onTrackChange = { track, artwork in
+            guard settingsRef.trackChangePeek else { return }
+            notices.show(track.title, detail: track.artist, symbol: "music.note", tint: .accent, style: .banner, image: artwork, seconds: 2.5)
+        }
         let activities = self.activities
         agents.onActivity = { [weak self] fields in
             guard self?.settings.externalActivities ?? false else { return "live activities from other apps are off in Settings" }
@@ -117,6 +130,7 @@ final class Services {
         system.stop()
         events.stop()
         activities.stop()
+        batteries.stop()
         camera.stop()
         clipboard.setEnabled(false)
     }

@@ -52,7 +52,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
 
 /// The widgets on the Home panel, in the order the person picks in Settings › Widgets.
 enum HomeWidget: String, CaseIterable, Identifiable, Codable, Hashable {
-    case media, calendar, weather, focus, glance, system, shortcuts, toggles
+    case media, calendar, weather, focus, reminders, glance, system, shortcuts, toggles
 
     var id: String { rawValue }
 
@@ -62,6 +62,7 @@ enum HomeWidget: String, CaseIterable, Identifiable, Codable, Hashable {
         case .calendar: "Up Next"
         case .weather: "Weather"
         case .focus: "Focus Timer"
+        case .reminders: "Reminders"
         case .glance: "At a Glance"
         case .system: "System"
         case .shortcuts: "Shortcuts"
@@ -75,6 +76,7 @@ enum HomeWidget: String, CaseIterable, Identifiable, Codable, Hashable {
         case .calendar: "Your next event, with a Join button"
         case .weather: "Temperature and conditions where you are"
         case .focus: "Start or pause a focus session"
+        case .reminders: "Tick off and add Apple Reminders"
         case .glance: "Shelf files, open to-dos and waiting agents"
         case .system: "CPU, memory and network at a glance"
         case .shortcuts: "Run your pinned Shortcuts"
@@ -88,6 +90,7 @@ enum HomeWidget: String, CaseIterable, Identifiable, Codable, Hashable {
         case .calendar: "calendar"
         case .weather: "cloud.sun.fill"
         case .focus: "brain.head.profile"
+        case .reminders: "checklist"
         case .glance: "square.grid.3x1.below.line.grid.1x2"
         case .system: "gauge.with.dots.needle.67percent"
         case .shortcuts: "square.2.layers.3d.fill"
@@ -170,6 +173,10 @@ final class SettingsStore: ObservableObject {
         static let screenshotActivity = "screenshotActivity"
         static let screenshotsToShelf = "screenshotsToShelf"
         static let downloadActivity = "downloadActivity"
+        static let mediaShowWhenPaused = "mediaShowWhenPaused"
+        static let trackChangePeek = "trackChangePeek"
+        static let remindersSync = "remindersSync"
+        static let deviceBatteryAlerts = "deviceBatteryAlerts"
         static let callActivity = "callActivity"
         static let downloadProgressActivity = "downloadProgressActivity"
         static let bluetoothActivity = "bluetoothActivity"
@@ -242,6 +249,10 @@ final class SettingsStore: ObservableObject {
     @Published var screenshotActivity: Bool { didSet { defaults.set(screenshotActivity, forKey: Key.screenshotActivity) } }
     @Published var screenshotsToShelf: Bool { didSet { defaults.set(screenshotsToShelf, forKey: Key.screenshotsToShelf) } }
     @Published var downloadActivity: Bool { didSet { defaults.set(downloadActivity, forKey: Key.downloadActivity) } }
+    @Published var mediaShowWhenPaused: Bool { didSet { defaults.set(mediaShowWhenPaused, forKey: Key.mediaShowWhenPaused) } }
+    @Published var trackChangePeek: Bool { didSet { defaults.set(trackChangePeek, forKey: Key.trackChangePeek) } }
+    @Published var remindersSync: Bool { didSet { defaults.set(remindersSync, forKey: Key.remindersSync) } }
+    @Published var deviceBatteryAlerts: Bool { didSet { defaults.set(deviceBatteryAlerts, forKey: Key.deviceBatteryAlerts) } }
     @Published var callActivity: Bool { didSet { defaults.set(callActivity, forKey: Key.callActivity) } }
     @Published var downloadProgressActivity: Bool { didSet { defaults.set(downloadProgressActivity, forKey: Key.downloadProgressActivity) } }
     @Published var bluetoothActivity: Bool { didSet { defaults.set(bluetoothActivity, forKey: Key.bluetoothActivity) } }
@@ -300,6 +311,10 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
+            Key.mediaShowWhenPaused: false,
+            Key.trackChangePeek: true,
+            Key.remindersSync: true,
+            Key.deviceBatteryAlerts: true,
             Key.callActivity: true,
             Key.downloadProgressActivity: true,
             Key.bluetoothActivity: true,
@@ -377,6 +392,10 @@ final class SettingsStore: ObservableObject {
         screenshotActivity = d.bool(forKey: Key.screenshotActivity)
         screenshotsToShelf = d.bool(forKey: Key.screenshotsToShelf)
         downloadActivity = d.bool(forKey: Key.downloadActivity)
+        mediaShowWhenPaused = d.bool(forKey: Key.mediaShowWhenPaused)
+        trackChangePeek = d.bool(forKey: Key.trackChangePeek)
+        remindersSync = d.bool(forKey: Key.remindersSync)
+        deviceBatteryAlerts = d.bool(forKey: Key.deviceBatteryAlerts)
         callActivity = d.bool(forKey: Key.callActivity)
         downloadProgressActivity = d.bool(forKey: Key.downloadProgressActivity)
         bluetoothActivity = d.bool(forKey: Key.bluetoothActivity)

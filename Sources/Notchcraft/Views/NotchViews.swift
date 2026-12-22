@@ -26,6 +26,8 @@ struct NotchContainerView: View {
             .environmentObject(services.weather)
             .environmentObject(services.toggles)
             .environmentObject(services.shortcuts)
+            .environmentObject(services.reminders)
+            .environmentObject(services.batteries)
     }
 }
 

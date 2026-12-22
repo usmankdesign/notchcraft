@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import SwiftUI
 
 extension HomeWidget {
@@ -7,6 +8,7 @@ extension HomeWidget {
         switch self {
         case .focus: 200
         case .glance: 120
+        case .reminders: 190
         case .system: 150
         case .toggles: 150
         default: nil
@@ -224,5 +226,90 @@ struct CalendarWeekWidget: View {
         let start = event.start.formatted(date: .omitted, time: .shortened)
         let end = event.end.formatted(date: .omitted, time: .shortened)
         return event.start <= calendar.now ? "Now · until \(end)" : "\(start) – \(end)"
+    }
+}
+
+// MARK: - Reminders
+
+/// Apple Reminders: tick one off, or type a new one and press Return.
+struct RemindersWidget: View {
+    @EnvironmentObject private var reminders: RemindersStore
+    @State private var draft = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Reminders").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.secondary)
+                Spacer()
+                if reminders.hasAccess {
+                    Text("\(reminders.items.count)").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(Theme.orange)
+                }
+            }
+            if !reminders.hasAccess {
+                Text("See and tick off your Reminders here").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+                Spacer(minLength: 0)
+                Button("Allow") { reminders.requestAccess() }.buttonStyle(PillButtonStyle())
+            } else {
+                ForEach(reminders.items.prefix(3)) { item in
+                    HStack(spacing: 8) {
+                        Button { reminders.complete(item) } label: {
+                            Image(systemName: "circle")
+                                .font(.system(size: 15))
+                                .foregroundStyle(Color(nsColor: item.color))
+                        }
+                        .buttonStyle(PressableStyle())
+                        .accessibilityLabel("Complete \(item.title)")
+                        Text(item.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        Spacer(minLength: 0)
+                        if let due = item.due {
+                            Text(due.formatted(.relative(presentation: .numeric, unitsStyle: .narrow)))
+                                .font(.system(size: 10)).foregroundStyle(due < Date() ? Theme.red : Theme.tertiary)
+                        }
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .leading)))
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    Image(systemName: "plus").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.orange)
+                    TextField("New reminder", text: $draft)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .onSubmit {
+                            reminders.add(draft)
+                            draft = ""
+                        }
+                }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// Picks where sound plays: speakers, AirPods, a display, AirPlay.
+struct OutputPicker: View {
+    @State private var outputs: [AudioOutputs.Output] = []
+    @State private var current: AudioDeviceID = 0
+
+    var body: some View {
+        Menu {
+            ForEach(outputs) { output in
+                Button {
+                    AudioOutputs.select(output.id)
+                    current = output.id
+                } label: {
+                    if output.id == current { Label(output.name, systemImage: "checkmark") } else { Text(output.name) }
+                }
+            }
+        } label: {
+            Image(systemName: "airplayaudio").font(.system(size: 14, weight: .semibold))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Choose where sound plays")
+        .onAppear {
+            outputs = AudioOutputs.all()
+            current = AudioOutputs.current()
+        }
     }
 }

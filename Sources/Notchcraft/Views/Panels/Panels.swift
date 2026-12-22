@@ -50,6 +50,8 @@ struct HomePanel: View {
             WeatherCard()
         case .focus:
             FocusDialWidget()
+        case .reminders:
+            RemindersWidget()
         case .glance:
             VStack(spacing: 8) {
                 statusTile(symbol: "tray.full.fill", value: "\(shelf.items.count)", label: "On shelf") { vm.tab = .shelf }
@@ -150,6 +152,7 @@ struct MediaPanel: View {
                             filled: true
                         ) { media.playPause() }
                         IconButton(symbol: "forward.fill", label: "Next track", size: 34) { media.next() }
+                        OutputPicker()
                     }
                 }
             }

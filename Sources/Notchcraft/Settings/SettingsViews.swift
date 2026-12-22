@@ -364,6 +364,9 @@ struct ActivitiesPane: View {
                 Toggle(isOn: $settings.bluetoothActivity) { IconRow(title: "Keyboards, mice and controllers", symbol: "dot.radiowaves.left.and.right", tint: .blue) }
                 Toggle(isOn: $settings.displayActivity) { IconRow(title: "Displays connecting", symbol: "display", tint: .indigo) }
                 Toggle(isOn: $settings.unlockActivity) { IconRow(title: "Unlocking your Mac", symbol: "lock.open.fill", tint: .gray) }
+                Toggle(isOn: $settings.trackChangePeek) { IconRow(title: "Peek when the song changes", symbol: "music.note", tint: .pink) }
+                Toggle(isOn: $settings.mediaShowWhenPaused) { IconRow(title: "Keep showing music while paused", symbol: "pause.fill", tint: .pink) }
+                Toggle(isOn: $settings.deviceBatteryAlerts) { IconRow(title: "Low battery on AirPods, mice and keyboards", symbol: "battery.25percent", tint: .red) }
                 Toggle(isOn: $settings.externalActivities) { IconRow(title: "Activities from other apps and scripts", symbol: "bolt.fill", tint: .orange) }
             } header: {
                 Text("Other apps")

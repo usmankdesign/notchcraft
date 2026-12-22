@@ -33,7 +33,15 @@ enum MediaSourcePreference: String, CaseIterable, Identifiable, Codable {
 /// If the bridge can't run, Music and Spotify still work through their own notifications and AppleScript.
 @MainActor
 final class MediaController: ObservableObject {
-    @Published private(set) var nowPlaying: NowPlaying?
+    @Published private(set) var nowPlaying: NowPlaying? {
+        didSet { nowPlayingChanged(from: oldValue) }
+    }
+    /// True once real media has been playing for a moment. Short system sounds, notification
+    /// chimes and blips with no title never turn on the activity.
+    @Published private(set) var isSettledPlaying = false
+    /// Called when the song changes while music is playing, for the "peek" in the closed notch.
+    var onTrackChange: ((NowPlaying, NSImage?) -> Void)?
+    private var settleTask: Task<Void, Never>?
     @Published private(set) var artwork: NSImage? {
         didSet { artworkTint = Self.vividColor(from: artwork) }
     }
@@ -404,5 +412,46 @@ final class MediaController: ObservableObject {
         // Grey artwork gets the system accent instead of a muddy grey.
         guard saturation > 0.12 else { return Theme.accent }
         return Color(nsColor: NSColor(hue: hue, saturation: min(1, max(0.55, saturation * 1.4)), brightness: max(0.85, brightness), alpha: 1))
+    }
+
+    /// Apps that report "now playing" for sounds that aren't media.
+    static let ignoredMediaSources: Set<String> = [
+        "com.apple.notificationcenterui", "com.apple.UserNotificationCenter", "com.apple.systemuiserver",
+        "com.apple.controlcenter", "com.apple.SiriNCService", "com.apple.FaceTime", "com.apple.Photos",
+    ]
+
+    var isRealMedia: Bool {
+        guard let track = nowPlaying else { return false }
+        if Self.ignoredMediaSources.contains(track.bundleID) { return false }
+        if track.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return false }
+        // A known length under 15 seconds is a sound effect, not a song or video.
+        if track.duration > 0 && track.duration < 15 { return false }
+        return true
+    }
+
+    private func nowPlayingChanged(from old: NowPlaying?) {
+        let playing = nowPlaying?.isPlaying == true && isRealMedia
+        if !playing {
+            settleTask?.cancel()
+            settleTask = nil
+            if isSettledPlaying { isSettledPlaying = false }
+        } else if !isSettledPlaying && settleTask == nil {
+            settleTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(1.5))
+                guard let self, !Task.isCancelled else { return }
+                self.settleTask = nil
+                if self.nowPlaying?.isPlaying == true && self.isRealMedia { self.isSettledPlaying = true }
+            }
+        }
+        if let track = nowPlaying, let old, track.isPlaying, isSettledPlaying,
+           old.title != track.title || old.bundleID != track.bundleID {
+            let current = track
+            Task { @MainActor [weak self] in
+                // Give the new artwork a moment to arrive.
+                try? await Task.sleep(for: .milliseconds(700))
+                guard let self, self.nowPlaying?.title == current.title else { return }
+                self.onTrackChange?(current, self.artwork)
+            }
+        }
     }
 }

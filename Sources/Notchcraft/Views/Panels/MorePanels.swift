@@ -9,6 +9,7 @@ import Translation
 /// CPU, memory, disk, network and connected devices, live.
 struct SystemPanel: View {
     @EnvironmentObject private var stats: SystemStats
+    @EnvironmentObject private var batteries: DeviceBatteries
     @EnvironmentObject private var system: SystemMonitor
 
     var body: some View {
@@ -49,18 +50,22 @@ struct SystemPanel: View {
                     Label("Devices", systemImage: "dot.radiowaves.left.and.right")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.secondary)
-                    if stats.devices.isEmpty {
+                    if batteries.devices.isEmpty {
                         Text("No Bluetooth devices connected")
                             .font(.system(size: 12)).foregroundStyle(Theme.tertiary)
                     }
-                    ForEach(stats.devices.prefix(4)) { device in
+                    ForEach(batteries.devices.prefix(3)) { device in
                         HStack(spacing: 7) {
                             Image(systemName: device.symbol).frame(width: 18).foregroundStyle(Theme.blue)
                             Text(device.name).font(.system(size: 12, weight: .medium)).lineLimit(1)
                             Spacer(minLength: 4)
-                            if let battery = device.battery {
-                                Text("\(battery)%").font(.system(size: 11, weight: .semibold)).monospacedDigit()
-                                    .foregroundStyle(battery <= 20 ? Theme.red : Theme.secondary)
+                            if device.left != nil || device.right != nil {
+                                Text([device.left.map { "L \($0)%" }, device.right.map { "R \($0)%" }, device.caseLevel.map { "Case \($0)%" }].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                                    .foregroundStyle((device.lowest ?? 100) <= 20 ? Theme.red : Theme.secondary)
+                            } else if let main = device.main {
+                                Text("\(main)%").font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                                    .foregroundStyle(main <= 20 ? Theme.red : Theme.secondary)
                             }
                         }
                     }
@@ -68,7 +73,10 @@ struct SystemPanel: View {
                 }
             }
         }
-        .onAppear { stats.begin() }
+        .onAppear {
+            stats.begin()
+            batteries.refresh()
+        }
         .onDisappear { stats.end() }
     }
 

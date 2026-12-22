@@ -102,7 +102,11 @@ final class NotchViewModel: ObservableObject {
         if services.settings.meetingActivityEnabled, let minutes = services.calendar.minutesUntilNextEvent, minutes <= 5 {
             list.append(.meeting(minutes))
         }
-        if services.settings.mediaActivityEnabled && services.media.isPlaying { list.append(.media) }
+        let media = services.media
+        if services.settings.mediaActivityEnabled
+            && (media.isSettledPlaying || (services.settings.mediaShowWhenPaused && media.isRealMedia)) {
+            list.append(.media)
+        }
         for activity in apps where activity.priority < 80 { list.append(.app(activity)) }
         return list
     }
