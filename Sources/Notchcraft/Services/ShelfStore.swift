@@ -162,8 +162,21 @@ final class ShelfStore: ObservableObject {
 
     func airDrop(urls: [URL]) {
         guard !urls.isEmpty, let service = NSSharingService(named: .sendViaAirDrop) else { return }
+        let delegate = AirDropDelegate { [weak self] sent, failed in
+            if sent {
+                let what = urls.count == 1 ? urls[0].lastPathComponent : "\(urls.count) files"
+                self?.onNotice?("Sent with AirDrop", what, "checkmark.circle.fill")
+            } else if failed {
+                self?.onNotice?("AirDrop didn't go through", nil, "exclamationmark.triangle.fill")
+            }
+            self?.airDropDelegate = nil
+        }
+        airDropDelegate = delegate
+        service.delegate = delegate
         service.perform(withItems: urls)
     }
+
+    private var airDropDelegate: AirDropDelegate?
 
     func copy(_ items: [ShelfItem]) {
         let urls = items.compactMap(url(for:)) as [NSURL]
@@ -221,5 +234,24 @@ final class ShelfStore: ObservableObject {
 
     var hasImages: Bool {
         urls.contains { UTType(filenameExtension: $0.pathExtension.lowercased())?.conforms(to: .image) == true }
+    }
+}
+
+
+/// Reports how an AirDrop from the shelf ended, so the notch can say it was sent.
+final class AirDropDelegate: NSObject, NSSharingServiceDelegate {
+    private let done: (_ sent: Bool, _ failed: Bool) -> Void
+
+    init(done: @escaping (_ sent: Bool, _ failed: Bool) -> Void) {
+        self.done = done
+    }
+
+    func sharingService(_ sharingService: NSSharingService, didShareItems items: [Any]) {
+        DispatchQueue.main.async { self.done(true, false) }
+    }
+
+    func sharingService(_ sharingService: NSSharingService, didFailToShareItems items: [Any], error: Error) {
+        let cancelled = (error as NSError).code == NSUserCancelledError
+        DispatchQueue.main.async { self.done(false, !cancelled) }
     }
 }

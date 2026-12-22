@@ -290,26 +290,53 @@ struct ArtworkView: View {
     }
 }
 
-/// Four bars that move while music plays and rest when it doesn't, or when Reduce Motion is on.
+/// The music wave beside the camera, drawn like Apple's: seven thin rounded bars centred on a line,
+/// taller in the middle, moving with the music's real levels when the audio tap is on and with a soft,
+/// uneven motion otherwise. They rest as short dots when paused or when Reduce Motion is on.
 struct EqualizerView: View {
     let isPlaying: Bool
-    var tint: Color = Theme.accent
+    var tint: Color = Color(white: 0.62)
+    var height: CGFloat = 14
+    @EnvironmentObject private var spectrum: AudioSpectrum
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// How tall each bar may get, so the wave keeps Apple's shape: low at the ends, high in the middle.
+    private static let envelope: [Double] = [0.45, 0.72, 0.92, 1.0, 0.9, 0.7, 0.5]
+    /// Which band drives each bar: bass in the middle, treble towards the edges, like a mirrored wave.
+    private static let bandForBar = [5, 3, 1, 0, 2, 4, 6]
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !isPlaying || reduceMotion)) { context in
+        let live = spectrum.bands
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying || reduceMotion || live != nil)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .bottom, spacing: 2) {
-                ForEach(0..<4, id: \.self) { index in
-                    let phase = t * (2.3 + Double(index) * 0.65) + Double(index) * 1.3
-                    let level = (isPlaying && !reduceMotion) ? 0.3 + 0.7 * abs(sin(phase)) : 0.4
+            HStack(alignment: .center, spacing: 1.8) {
+                ForEach(0..<7, id: \.self) { index in
                     Capsule()
                         .fill(tint)
-                        .frame(width: 3, height: 14 * level)
+                        .frame(width: 2, height: barHeight(index, t: t, live: live))
                 }
             }
-            .frame(height: 14, alignment: .bottom)
+            .frame(height: height, alignment: .center)
+            .animation(.easeOut(duration: 0.08), value: live)
         }
         .accessibilityHidden(true)
+    }
+
+    private func barHeight(_ index: Int, t: TimeInterval, live: [Double]?) -> CGFloat {
+        let rest: CGFloat = 2.5
+        guard isPlaying, !reduceMotion else { return rest }
+        let envelope = Self.envelope[index]
+        let level: Double
+        if let live, live.count == AudioSpectrum.bandCount {
+            level = live[Self.bandForBar[index]]
+        } else {
+            // Three unrelated speeds per bar, so it never looks like a loop.
+            let i = Double(index)
+            let a = sin(t * (3.1 + i * 0.37) + i * 1.7)
+            let b = sin(t * (5.3 - i * 0.29) + i * 0.6)
+            let c = sin(t * (1.3 + i * 0.11) + i * 2.9)
+            level = 0.5 + 0.5 * (a * 0.5 + b * 0.3 + c * 0.2)
+        }
+        return max(rest, CGFloat(0.18 + 0.82 * level * envelope) * height)
     }
 }

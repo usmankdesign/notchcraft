@@ -313,6 +313,11 @@ final class QuickToggles: ObservableObject {
     @Published private(set) var desktopIconsHidden = false
     @Published private(set) var hiddenFilesShown = false
     @Published private(set) var darkMode = false
+    @Published private(set) var nightShift = false
+    @Published private(set) var trueTone = false
+    /// Night Shift and True Tone come from a private macOS framework; these say whether it answered.
+    @Published private(set) var nightShiftAvailable = false
+    @Published private(set) var trueToneAvailable = false
 
     var onNotice: ((String, String?, String) -> Void)?
     private var assertion: IOPMAssertionID = 0
@@ -323,6 +328,28 @@ final class QuickToggles: ObservableObject {
         micMuted = Self.inputMuted() ?? false
         desktopIconsHidden = UserDefaults(suiteName: "com.apple.finder")?.object(forKey: "CreateDesktop") as? Bool == false
         hiddenFilesShown = UserDefaults(suiteName: "com.apple.finder")?.bool(forKey: "AppleShowAllFiles") ?? false
+        if let shift = DisplayTint.nightShiftActive() { nightShift = shift; nightShiftAvailable = true } else { nightShiftAvailable = false }
+        if let tone = DisplayTint.trueToneEnabled() { trueTone = tone; trueToneAvailable = true } else { trueToneAvailable = false }
+    }
+
+    func toggleNightShift() {
+        let target = !nightShift
+        if DisplayTint.setNightShift(target) {
+            nightShift = target
+            onNotice?(target ? "Night Shift on" : "Night Shift off", nil, target ? "moon.circle.fill" : "moon.circle")
+        } else {
+            onNotice?("Night Shift isn't available", nil, "moon.circle")
+        }
+    }
+
+    func toggleTrueTone() {
+        let target = !trueTone
+        if DisplayTint.setTrueTone(target) {
+            trueTone = target
+            onNotice?(target ? "True Tone on" : "True Tone off", nil, "sun.max.circle.fill")
+        } else {
+            onNotice?("True Tone isn't available on this display", nil, "sun.max.circle")
+        }
     }
 
     func toggleKeepAwake() {
@@ -453,4 +480,61 @@ final class CleanWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override func keyDown(with event: NSEvent) { onFinish?() }
     override func mouseDown(with event: NSEvent) { onFinish?() }
+}
+
+
+/// Night Shift and True Tone, through CoreBrightness, the private framework Control Center uses.
+/// Every call checks that the class and method exist first, so a macOS update that changes them only
+/// hides the toggles instead of crashing.
+@MainActor
+enum DisplayTint {
+    private static let loaded: Bool = {
+        dlopen("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness", RTLD_LAZY) != nil
+    }()
+
+    private static let blueLight: NSObject? = {
+        guard loaded, let type = NSClassFromString("CBBlueLightClient") as? NSObject.Type else { return nil }
+        return type.init()
+    }()
+
+    private static let trueToneClient: NSObject? = {
+        guard loaded, let type = NSClassFromString("CBTrueToneClient") as? NSObject.Type else { return nil }
+        return type.init()
+    }()
+
+    private typealias GetStatus = @convention(c) (AnyObject, Selector, UnsafeMutableRawPointer) -> Bool
+    private typealias SetBool = @convention(c) (AnyObject, Selector, Bool) -> Bool
+    private typealias GetBool = @convention(c) (AnyObject, Selector) -> Bool
+
+    static func nightShiftActive() -> Bool? {
+        let selector = NSSelectorFromString("getBlueLightStatus:")
+        guard let client = blueLight, client.responds(to: selector) else { return nil }
+        let call = unsafeBitCast(client.method(for: selector), to: GetStatus.self)
+        // The status struct starts with two BOOLs: active, then enabled.
+        let buffer = UnsafeMutableRawPointer.allocate(byteCount: 128, alignment: 8)
+        defer { buffer.deallocate() }
+        buffer.initializeMemory(as: UInt8.self, repeating: 0, count: 128)
+        guard call(client, selector, buffer) else { return nil }
+        return buffer.load(as: UInt8.self) != 0
+    }
+
+    static func setNightShift(_ on: Bool) -> Bool {
+        let selector = NSSelectorFromString("setEnabled:")
+        guard let client = blueLight, client.responds(to: selector) else { return false }
+        let call = unsafeBitCast(client.method(for: selector), to: SetBool.self)
+        return call(client, selector, on)
+    }
+
+    static func trueToneEnabled() -> Bool? {
+        let supported = NSSelectorFromString("supported"), enabled = NSSelectorFromString("enabled")
+        guard let client = trueToneClient, client.responds(to: supported), client.responds(to: enabled) else { return nil }
+        guard unsafeBitCast(client.method(for: supported), to: GetBool.self)(client, supported) else { return nil }
+        return unsafeBitCast(client.method(for: enabled), to: GetBool.self)(client, enabled)
+    }
+
+    static func setTrueTone(_ on: Bool) -> Bool {
+        let selector = NSSelectorFromString("setEnabled:")
+        guard trueToneEnabled() != nil, let client = trueToneClient, client.responds(to: selector) else { return false }
+        return unsafeBitCast(client.method(for: selector), to: SetBool.self)(client, selector, on)
+    }
 }

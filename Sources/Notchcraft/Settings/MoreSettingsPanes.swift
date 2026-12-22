@@ -156,6 +156,29 @@ struct ShortcutsPane: View {
                 Text("Notch")
             }
             Section {
+                Toggle(isOn: $settings.dictationEnabled) { IconRow(title: "Dictate anywhere", symbol: "mic.fill", tint: .red) }
+                LabeledContent { KeyCaps(keys: ["⌥", "⇧", "Space"]) } label: { Text("Start, then stop and type it").foregroundStyle(.secondary) }
+            } header: {
+                Text("Dictation")
+            } footer: {
+                Text("Press once and speak; the notch shows what it hears. Press again and the text is typed into the app you were using. To type it for you, Notchcraft needs Accessibility; without it, the text is copied for you to paste.")
+            }
+            Section {
+                Toggle(isOn: $settings.windowHotkeys) { IconRow(title: "Arrange windows with ⌃⌥", symbol: "rectangle.split.2x1.fill", tint: .blue) }
+                LabeledContent { KeyCaps(keys: ["⌃", "⌥", "← →"]) } label: { Text("Left or right half") }
+                LabeledContent { KeyCaps(keys: ["⌃", "⌥", "↑ ↓"]) } label: { Text("Top or bottom half") }
+                LabeledContent { KeyCaps(keys: ["⌃", "⌥", "↩"]) } label: { Text("Maximize") }
+                LabeledContent { KeyCaps(keys: ["⌃", "⌥", "C"]) } label: { Text("Center") }
+                LabeledContent { KeyCaps(keys: ["⌃", "⌥", "D F G"]) } label: { Text("Left, middle or right third") }
+                if !WindowManager.isTrusted {
+                    Button("Allow Accessibility") { WindowManager.askForPermission() }
+                }
+            } header: {
+                Text("Windows")
+            } footer: {
+                Text("Moving windows uses Accessibility, like every window manager. Every layout is also in the Commands panel, with Next Display.")
+            }
+            Section {
                 Toggle(isOn: $settings.tabShortcuts) { IconRow(title: "Jump to a panel with ⌃⌘ and its number", symbol: "command", tint: .gray) }
                 ForEach(Array(settings.tabs.prefix(9).enumerated()), id: \.element) { index, tab in
                     LabeledContent { KeyCaps(keys: ["⌃", "⌘", "\(index + 1)"]) } label: {

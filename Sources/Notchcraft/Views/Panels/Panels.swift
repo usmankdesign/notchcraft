@@ -19,8 +19,15 @@ struct HomePanel: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            LiveNowStrip()
-            cards.environment(\.cardsAreBare, true)
+            if vm.isEditingWidgets {
+                WidgetEditor(vm: vm)
+            } else {
+                LiveNowStrip()
+                cards.environment(\.cardsAreBare, true)
+                    .contextMenu {
+                        Button("Edit Widgets") { vm.isPinned = true; withAnimation(.spring(duration: 0.35)) { vm.isEditingWidgets = true } }
+                    }
+            }
         }
         .animation(.spring(duration: 0.4, bounce: 0.2), value: activities.activities.map(\.id))
     }
@@ -76,6 +83,10 @@ struct HomePanel: View {
             ShortcutsCard()
         case .toggles:
             TogglesMiniCard()
+        case .aiUsage:
+            AIUsageWidget()
+        case .lyrics:
+            LyricsWidget()
         }
     }
 
@@ -145,6 +156,7 @@ struct MediaPanel: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
+                    LyricLine()
                     Spacer(minLength: 6)
                     ProgressScrubber(duration: track.duration)
                     HStack(spacing: 10) {

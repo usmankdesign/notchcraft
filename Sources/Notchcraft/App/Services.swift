@@ -25,6 +25,10 @@ final class Services {
     let reminders = RemindersStore()
     let batteries = DeviceBatteries()
     let mirror: NotificationMirror
+    let spectrum = AudioSpectrum()
+    let aiUsage = AIUsage()
+    let lyrics: LyricsService
+    let dictation = Dictation()
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -46,6 +50,7 @@ final class Services {
         events = SystemEvents(settings: settings)
         activities = ActivityCenter(settings: settings)
         mirror = NotificationMirror(settings: settings)
+        lyrics = LyricsService(settings: settings)
     }
 
     func start() {
@@ -138,8 +143,38 @@ final class Services {
         }
         let shelf = self.shelf
         events.onNewFile = { url in shelf.add([url]) }
+        activities.onAirDropFile = { url in shelf.add([url]) }
         system.onLowBattery = { battery in
             notices.show("Low Battery", detail: "\(battery.level)%", symbol: "battery.25percent", tint: .red, style: .banner, battery: battery.level, seconds: 5)
+        }
+
+        // The live wave listens only while real music is playing and the notch can show it.
+        Publishers.CombineLatest3(media.$isSettledPlaying, settings.$liveAudioLevels, settings.$mediaActivityEnabled)
+            .removeDuplicates { $0 == $1 }
+            .sink { [weak self] playing, live, shown in self?.spectrum.setRunning(playing && live && shown) }
+            .store(in: &cancellables)
+
+        Publishers.CombineLatest(media.$nowPlaying, settings.$lyricsEnabled)
+            .sink { [weak self] track, _ in self?.lyrics.update(for: track) }
+            .store(in: &cancellables)
+
+        settings.$homeWidgets
+            .map { $0.contains(.aiUsage) }
+            .removeDuplicates()
+            .sink { [weak self] shown in shown ? self?.aiUsage.start() : self?.aiUsage.stop() }
+            .store(in: &cancellables)
+
+        dictation.onActivity = { [weak activities] text, started in
+            guard let activities else { return }
+            if let text {
+                activities.upsert(AppActivity(id: "dictation", source: .external, bundleID: nil, title: "Dictation", subtitle: text,
+                                              symbol: "mic.fill", tint: .red, startedAt: started, priority: 95))
+            } else {
+                activities.end("dictation")
+            }
+        }
+        dictation.onNotice = { title, detail, symbol in
+            notices.show(title, detail: detail, symbol: symbol, tint: .red, style: .banner, seconds: 4)
         }
 
         settings.$clipboardEnabled

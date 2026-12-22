@@ -32,7 +32,7 @@ enum LiveActivity: Equatable {
     var wing: CGFloat {
         switch self {
         case .none: 0
-        case .hud: 62
+        case .hud: 92
         case .notice: 132
         case .banner: 150
         case .drop: 72
@@ -53,6 +53,8 @@ final class NotchViewModel: ObservableObject {
     @Published var isFileDragging = false
     /// The pointer is on the closed notch: it swells slightly, like a button under a finger.
     @Published var isHovering = false
+    /// Home is showing the drag-to-arrange widget editor.
+    @Published var isEditingWidgets = false
 
     let geometry: NotchGeometry
     let services: Services
@@ -118,12 +120,19 @@ final class NotchViewModel: ObservableObject {
     }
 
     var liveActivity: LiveActivity {
-        alert ?? ongoing.first ?? .none
+        // Companion mode: on Macs with Apple's own Dynamic Island, the system shows live activities,
+        // so Notchcraft only shows what Apple's doesn't (drops, agent requests) and keeps its panels.
+        if services.settings.companionMode {
+            if isDropTargeted || isFileDragging { return .drop }
+            let waiting = services.agents.queue.count
+            return waiting > 0 ? .agent(waiting) : .none
+        }
+        return alert ?? ongoing.first ?? .none
     }
 
     /// The detached bubble: a second ongoing activity, shown only when no alert is on screen.
     var secondaryActivity: LiveActivity? {
-        guard services.settings.twoActivities, alert == nil else { return nil }
+        guard services.settings.twoActivities, !services.settings.companionMode, alert == nil else { return nil }
         let list = ongoing
         return list.count > 1 ? list[1] : nil
     }
@@ -237,9 +246,9 @@ final class NotchViewModel: ObservableObject {
         let inset: CGFloat = 9 + 6
         switch activity {
         case .none, .banner: return 0
-        case .hud: return 40 + inset
+        case .hud: return 58 + 7 + 22 + inset
         case .drop: return Self.width("Drop") + inset
-        case .media: return 20 + inset
+        case .media: return 26 + inset
         case .agent(let count): return Self.width("\(count)") + 14 + inset
         case .notice(let notice): return min(170, Self.width(notice.title)) + inset
         case .focus: return Self.width(Self.clockTemplate(services.focus.remaining)) + inset

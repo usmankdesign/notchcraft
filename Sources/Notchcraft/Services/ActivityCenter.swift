@@ -176,10 +176,67 @@ final class ActivityCenter: ObservableObject {
         activities.removeAll { activity in
             if let ends = activity.endsAt, ends < Date().addingTimeInterval(-3) { return true }
             // External activities that stop updating fade away after ten minutes.
-            return activity.source == .external && activity.updatedAt < Date().addingTimeInterval(-600)
+            return activity.source == .external && activity.id != "screen-recording" && activity.id != "dictation" && activity.updatedAt < Date().addingTimeInterval(-600)
         }
         if settings.callActivity { pollCalls() } else { activities.removeAll { $0.source == .call } }
         if settings.downloadProgressActivity { pollDownloads() } else { activities.removeAll { $0.source == .download } }
+        if settings.airdropActivity { pollAirDrop() }
+        if settings.screenRecordingActivity { pollScreenRecording() } else { end("screen-recording") }
+    }
+
+    // MARK: AirDrop
+
+    private var knownDownloads: Set<String>?
+
+    /// Files that arrive in Downloads from AirDrop carry a quarantine tag written by sharingd.
+    /// They get a banner with the file's icon; a click opens Quick Look from the notch's shelf.
+    private func pollAirDrop() {
+        let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        let names = Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+        defer { knownDownloads = names }
+        guard let known = knownDownloads else { return }
+        for name in names.subtracting(known) where Self.partialDownload(name) == nil && !name.hasPrefix(".") {
+            let url = folder.appendingPathComponent(name)
+            guard Self.isFromAirDrop(url) else { continue }
+            let icon = NSWorkspace.shared.icon(forFile: url.path)
+            onNotice?("AirDrop", name, "airplayaudio", .blue, .banner, icon)
+            onAirDropFile?(url)
+        }
+    }
+
+    var onAirDropFile: ((URL) -> Void)?
+
+    static func isFromAirDrop(_ url: URL) -> Bool {
+        let size = getxattr(url.path, "com.apple.quarantine", nil, 0, 0, 0)
+        guard size > 0 else { return false }
+        var buffer = [UInt8](repeating: 0, count: size)
+        guard getxattr(url.path, "com.apple.quarantine", &buffer, size, 0, 0) > 0,
+              let value = String(bytes: buffer, encoding: .utf8) else { return false }
+        return value.localizedCaseInsensitiveContains("sharingd") || value.localizedCaseInsensitiveContains("AirDrop")
+    }
+
+    // MARK: Screen recording
+
+    private var recordingStarted: Date?
+
+    /// macOS's own screen recording (⇧⌘5 or Screenshot) shows a stop button in the menu bar, a status-level
+    /// window owned by screencaptureui. Window owners are readable without Screen Recording permission.
+    private func pollScreenRecording() {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return }
+        let recording = list.contains { window in
+            (window[kCGWindowOwnerName as String] as? String) == "screencaptureui"
+                && (window[kCGWindowLayer as String] as? Int).map { $0 >= Int(CGWindowLevelForKey(.statusWindow)) && $0 < Int(CGWindowLevelForKey(.popUpMenuWindow)) } == true
+        }
+        if recording {
+            if recordingStarted == nil { recordingStarted = Date() }
+            // A moment of grace so taking a screenshot never looks like a recording.
+            guard let started = recordingStarted, Date().timeIntervalSince(started) > 1.5 else { return }
+            upsert(AppActivity(id: "screen-recording", source: .external, bundleID: nil, title: "Recording", subtitle: "Screen recording",
+                               symbol: "record.circle.fill", tint: .red, startedAt: started, priority: 92))
+        } else {
+            recordingStarted = nil
+            end("screen-recording")
+        }
     }
 
     /// Apps that are using the microphone, from Core Audio's per-process list (macOS 14.2 and later).

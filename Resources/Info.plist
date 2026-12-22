@@ -34,6 +34,12 @@
     <string>Copyright © 2026 The Notchcraft contributors. MIT License.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>Notchcraft shows your next event in the notch, with a button to join video calls. Your calendar never leaves this Mac.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Notchcraft listens only while you dictate with ⌥⇧Space, to turn your speech into text.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Notchcraft turns what you say into text when you dictate with ⌥⇧Space. Recognition runs on this Mac when your language supports it.</string>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Notchcraft reads the loudness of what's playing to move the music wave in the notch. Nothing is recorded or sent anywhere.</string>
     <key>NSCameraUsageDescription</key>
     <string>Notchcraft shows your camera as a mirror in the notch, only while the Mirror panel is open. Nothing is recorded or sent anywhere.</string>
     <key>NSAppleEventsUsageDescription</key>

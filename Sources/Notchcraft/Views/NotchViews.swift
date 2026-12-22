@@ -28,6 +28,10 @@ struct NotchContainerView: View {
             .environmentObject(services.shortcuts)
             .environmentObject(services.reminders)
             .environmentObject(services.batteries)
+            .environmentObject(services.spectrum)
+            .environmentObject(services.aiUsage)
+            .environmentObject(services.lyrics)
+            .environmentObject(services.dictation)
     }
 }
 
@@ -100,9 +104,16 @@ struct NotchRootView: View {
                 }
                 .onExitCommand { vm.close() }
                 .contextMenu {
-                    Button("Customize Widgets…") {
-                        NotificationCenter.default.post(name: .notchcraftOpenSettings, object: nil)
-                        NotificationCenter.default.post(name: .notchcraftShowPane, object: SettingsPane.panels.rawValue)
+                    Button("Edit Widgets") {
+                        vm.isPinned = true
+                        withAnimation(.spring(duration: 0.35)) { vm.tab = .home; vm.isEditingWidgets = true }
+                    }
+                    if !vm.services.settings.profiles.isEmpty {
+                        Menu("Profile") {
+                            ForEach(vm.services.settings.profiles) { profile in
+                                Button((vm.services.settings.activeProfile == profile.name ? "✓ " : "") + profile.name) { vm.services.settings.apply(profile) }
+                            }
+                        }
                     }
                     Button("Settings…") { NotificationCenter.default.post(name: .notchcraftOpenSettings, object: nil) }
                     Divider()
@@ -264,7 +275,8 @@ struct ClosedNotchView: View {
         case .hud(let hud):
             Image(systemName: hudSymbol(hud))
                 .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(.white)
+                .foregroundStyle(hud.kind == .brightness ? Color(white: 0.95) : .white)
+                .frame(width: 18)
         case .notice(let notice):
             Image(systemName: notice.symbol)
                 .foregroundStyle(Theme.tint(notice.tint))
@@ -302,8 +314,7 @@ struct ClosedNotchView: View {
         case .none:
             EmptyView()
         case .hud(let hud):
-            LevelBar(level: hud.muted ? 0 : hud.level)
-                .frame(width: 40, height: 6)
+            HUDBar(level: hud.muted ? 0 : hud.level, kind: hud.kind)
         case .notice(let notice):
             Text(notice.title)
                 .lineLimit(1)
@@ -333,7 +344,7 @@ struct ClosedNotchView: View {
         case .meeting(let minutes):
             Text("\(minutes)m").monospacedDigit().foregroundStyle(Theme.accent)
         case .media:
-            EqualizerView(isPlaying: media.isPlaying, tint: media.artworkTint)
+            EqualizerView(isPlaying: media.isPlaying, tint: vm.services.settings.waveUsesArtworkColor ? media.artworkTint : Color(white: 0.62))
         case .app(let activity):
             AppActivityTrailing(activity: activity, now: activities.tick)
         case .lowBattery(let level):
@@ -554,6 +565,7 @@ struct ExpandedNotchView: View {
         case .translate: TranslatePanel()
         case .shortcuts: ShortcutsPanel()
         case .prompter: PrompterPanel()
+        case .commands: CommandsPanel(vm: vm)
         }
     }
 }
@@ -656,5 +668,36 @@ struct AppActivityTrailing: View {
         } else {
             Image(systemName: activity.symbol).foregroundStyle(Theme.tint(activity.tint))
         }
+    }
+}
+
+
+/// Volume and brightness in the closed notch, like the Dynamic Island's: a slim track that fills
+/// smoothly, with the level's percentage beside it, and a dimmed track when muted.
+struct HUDBar: View {
+    let level: Double
+    let kind: SystemMonitor.HUDKind
+
+    var body: some View {
+        HStack(spacing: 7) {
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.18))
+                    Capsule()
+                        .fill(Color.white)
+                        .frame(width: max(level > 0 ? 5 : 0, proxy.size.width * level))
+                        .shadow(color: .white.opacity(0.35), radius: 3)
+                }
+            }
+            .frame(width: 58, height: 5)
+            Text("\(Int((level * 100).rounded()))")
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.white.opacity(0.75))
+                .frame(width: 22, alignment: .trailing)
+                .contentTransition(.numericText())
+        }
+        .animation(.spring(duration: 0.22, bounce: 0.05), value: level)
+        .accessibilityHidden(true)
     }
 }

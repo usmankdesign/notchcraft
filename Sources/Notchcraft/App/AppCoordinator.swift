@@ -31,6 +31,8 @@ final class AppCoordinator {
             self?.toggleFromHotKey()
         }
         registerTabShortcuts()
+        registerExtraShortcuts()
+        WindowManager.trackFrontmostApp()
 
         observers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -48,6 +50,11 @@ final class AppCoordinator {
             .dropFirst()
             .removeDuplicates()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.registerTabShortcuts() } }
+            .store(in: &cancellables)
+
+        Publishers.CombineLatest(services.settings.$dictationEnabled, services.settings.$windowHotkeys)
+            .dropFirst()
+            .sink { [weak self] _, _ in DispatchQueue.main.async { self?.registerExtraShortcuts() } }
             .store(in: &cancellables)
 
         services.settings.$showOnAllDisplays
@@ -128,6 +135,35 @@ final class AppCoordinator {
 
     private func showSettings() {
         settingsWindow.show()
+    }
+
+    /// ⌥⇧Space starts and stops dictation; ⌃⌥ with an arrow, Return or C moves the front window.
+    private var extraHotKeys: [EventHotKeyRef] = []
+
+    private func registerExtraShortcuts() {
+        extraHotKeys.forEach { UnregisterEventHotKey($0) }
+        extraHotKeys.removeAll()
+        let settings = services.settings
+        if settings.dictationEnabled,
+           let ref = HotKeyCenter.register(id: 30, keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey | shiftKey), action: { [weak self] in
+               self?.services.dictation.toggle()
+           }) {
+            extraHotKeys.append(ref)
+        }
+        guard settings.windowHotkeys else { return }
+        let windowKeys: [(Int, WindowManager.Action)] = [
+            (kVK_LeftArrow, .leftHalf), (kVK_RightArrow, .rightHalf), (kVK_UpArrow, .topHalf),
+            (kVK_DownArrow, .bottomHalf), (kVK_Return, .maximize), (kVK_ANSI_C, .center),
+            (kVK_ANSI_D, .leftThird), (kVK_ANSI_F, .middleThird), (kVK_ANSI_G, .rightThird),
+        ]
+        for (index, entry) in windowKeys.enumerated() {
+            let action = entry.1
+            if let ref = HotKeyCenter.register(id: UInt32(40 + index), keyCode: UInt32(entry.0), modifiers: UInt32(controlKey | optionKey), action: {
+                WindowManager.perform(action)
+            }) {
+                extraHotKeys.append(ref)
+            }
+        }
     }
 
     /// ⌃⌘1 to ⌃⌘9 open the panels in their order, from any app.

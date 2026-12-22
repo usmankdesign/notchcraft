@@ -17,6 +17,8 @@ extension HomeWidget {
         case .system: 160
         case .shortcuts: 170
         case .toggles: 150
+        case .aiUsage: 200
+        case .lyrics: 220
         }
     }
 
@@ -32,6 +34,8 @@ extension HomeWidget {
         case .system: 0.9
         case .shortcuts: 1.0
         case .toggles: 0.9
+        case .aiUsage: 1.0
+        case .lyrics: 1.3
         }
     }
 

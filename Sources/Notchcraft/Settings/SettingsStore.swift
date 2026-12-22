@@ -3,7 +3,7 @@ import Foundation
 import ServiceManagement
 
 enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
-    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts, prompter
+    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts, prompter, commands
 
     var id: String { rawValue }
 
@@ -24,6 +24,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .translate: "Translate"
         case .shortcuts: "Shortcuts"
         case .prompter: "Prompter"
+        case .commands: "Commands"
         }
     }
 
@@ -44,17 +45,18 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .translate: "translate"
         case .shortcuts: "square.2.layers.3d.fill"
         case .prompter: "text.alignleft"
+        case .commands: "command"
         }
     }
 
-    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .toggles, .system, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
+    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .commands, .toggles, .system, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
     /// Tabs added after the first release, shown once to people who already set up their tab order.
     static let addedLater: [NotchTab] = [.toggles, .system, .shortcuts, .translate, .prompter]
 }
 
 /// The widgets on the Home panel, in the order the person picks in Settings › Widgets.
 enum HomeWidget: String, CaseIterable, Identifiable, Codable, Hashable {
-    case media, calendar, weather, focus, reminders, glance, system, shortcuts, toggles
+    case media, calendar, weather, focus, reminders, glance, system, shortcuts, toggles, aiUsage, lyrics
 
     var id: String { rawValue }
 
@@ -69,6 +71,8 @@ enum HomeWidget: String, CaseIterable, Identifiable, Codable, Hashable {
         case .system: "System"
         case .shortcuts: "Shortcuts"
         case .toggles: "Quick Toggles"
+        case .aiUsage: "AI Usage"
+        case .lyrics: "Lyrics"
         }
     }
 
@@ -83,6 +87,8 @@ enum HomeWidget: String, CaseIterable, Identifiable, Codable, Hashable {
         case .system: "CPU, memory and network at a glance"
         case .shortcuts: "Run your pinned Shortcuts"
         case .toggles: "Keep Awake, Dark Mode and Mute Mic"
+        case .aiUsage: "Claude Code and Codex limits and when they reset"
+        case .lyrics: "Synced lyrics for the song that's playing"
         }
     }
 
@@ -97,6 +103,8 @@ enum HomeWidget: String, CaseIterable, Identifiable, Codable, Hashable {
         case .system: "gauge.with.dots.needle.67percent"
         case .shortcuts: "square.2.layers.3d.fill"
         case .toggles: "switch.2"
+        case .aiUsage: "sparkles"
+        case .lyrics: "quote.bubble.fill"
         }
     }
 
@@ -189,6 +197,15 @@ final class SettingsStore: ObservableObject {
         static let prompterText = "prompterText"
         static let appNotifications = "appNotifications"
         static let mutedNotificationApps = "mutedNotificationApps"
+        static let profiles = "profiles"
+        static let lyricsEnabled = "lyricsEnabled"
+        static let waveUsesArtworkColor = "waveUsesArtworkColor"
+        static let liveAudioLevels = "liveAudioLevels"
+        static let dictationEnabled = "dictationEnabled"
+        static let windowHotkeys = "windowHotkeys"
+        static let companionMode = "companionMode"
+        static let airdropActivity = "airdropActivity"
+        static let screenRecordingActivity = "screenRecordingActivity"
         static let quietDuringFocus = "quietDuringFocus"
         static let quietDuringCalls = "quietDuringCalls"
         static let quietInFullScreen = "quietInFullScreen"
@@ -285,6 +302,16 @@ final class SettingsStore: ObservableObject {
     @Published var prompterText: String { didSet { defaults.set(prompterText, forKey: Key.prompterText) } }
     @Published var appNotifications: Bool { didSet { defaults.set(appNotifications, forKey: Key.appNotifications) } }
     @Published var mutedNotificationApps: [String] { didSet { defaults.set(mutedNotificationApps, forKey: Key.mutedNotificationApps) } }
+    @Published var profiles: [NotchProfile] { didSet { defaults.set(try? JSONEncoder().encode(profiles), forKey: Key.profiles) } }
+    @Published var activeProfile: String? { didSet { defaults.set(activeProfile, forKey: "activeProfile") } }
+    @Published var lyricsEnabled: Bool { didSet { defaults.set(lyricsEnabled, forKey: Key.lyricsEnabled) } }
+    @Published var waveUsesArtworkColor: Bool { didSet { defaults.set(waveUsesArtworkColor, forKey: Key.waveUsesArtworkColor) } }
+    @Published var liveAudioLevels: Bool { didSet { defaults.set(liveAudioLevels, forKey: Key.liveAudioLevels) } }
+    @Published var dictationEnabled: Bool { didSet { defaults.set(dictationEnabled, forKey: Key.dictationEnabled) } }
+    @Published var windowHotkeys: Bool { didSet { defaults.set(windowHotkeys, forKey: Key.windowHotkeys) } }
+    @Published var companionMode: Bool { didSet { defaults.set(companionMode, forKey: Key.companionMode) } }
+    @Published var airdropActivity: Bool { didSet { defaults.set(airdropActivity, forKey: Key.airdropActivity) } }
+    @Published var screenRecordingActivity: Bool { didSet { defaults.set(screenRecordingActivity, forKey: Key.screenRecordingActivity) } }
     @Published var quietDuringFocus: Bool { didSet { defaults.set(quietDuringFocus, forKey: Key.quietDuringFocus) } }
     @Published var quietDuringCalls: Bool { didSet { defaults.set(quietDuringCalls, forKey: Key.quietDuringCalls) } }
     @Published var quietInFullScreen: Bool { didSet { defaults.set(quietInFullScreen, forKey: Key.quietInFullScreen) } }
@@ -353,7 +380,7 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
-            Key.cornerRadius: 16.0,
+            Key.cornerRadius: 22.0,
             Key.tabShortcuts: true,
             Key.widgetDividers: true,
             Key.agentSound: false,
@@ -365,6 +392,14 @@ final class SettingsStore: ObservableObject {
             Key.prompterSpeed: 1.0,
             Key.prompterSize: 20,
             Key.appNotifications: true,
+            Key.lyricsEnabled: true,
+            Key.waveUsesArtworkColor: false,
+            Key.liveAudioLevels: true,
+            Key.dictationEnabled: true,
+            Key.windowHotkeys: true,
+            Key.companionMode: false,
+            Key.airdropActivity: true,
+            Key.screenRecordingActivity: true,
             Key.quietDuringFocus: true,
             Key.quietDuringCalls: true,
             Key.quietInFullScreen: true,
@@ -410,6 +445,13 @@ final class SettingsStore: ObservableObject {
             d.set(true, forKey: "addedTabs.v3")
             d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
         }
+        if !d.bool(forKey: "addedTabs.v4") {
+            if !chosenTabs.contains(.commands) {
+                chosenTabs.insert(.commands, at: min(chosenTabs.firstIndex(of: .shelf).map { $0 + 1 } ?? chosenTabs.count, chosenTabs.count))
+            }
+            d.set(true, forKey: "addedTabs.v4")
+            d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
+        }
         tabs = chosenTabs
         let storedWidgets = (d.stringArray(forKey: Key.homeWidgets) ?? []).compactMap(HomeWidget.init(rawValue:))
         homeWidgets = d.object(forKey: Key.homeWidgets) == nil ? HomeWidget.defaultSet : storedWidgets
@@ -452,6 +494,11 @@ final class SettingsStore: ObservableObject {
         screenshotActivity = d.bool(forKey: Key.screenshotActivity)
         screenshotsToShelf = d.bool(forKey: Key.screenshotsToShelf)
         downloadActivity = d.bool(forKey: Key.downloadActivity)
+        // Rounder corners by default from v4: an untouched 16 pt (the old default) moves up to 22 pt.
+        if !d.bool(forKey: "cornerRadius.v4") {
+            if d.double(forKey: Key.cornerRadius) <= 16 { d.set(22.0, forKey: Key.cornerRadius) }
+            d.set(true, forKey: "cornerRadius.v4")
+        }
         cornerRadius = d.double(forKey: Key.cornerRadius)
         tabShortcuts = d.bool(forKey: Key.tabShortcuts)
         widgetDividers = d.bool(forKey: Key.widgetDividers)
@@ -466,6 +513,16 @@ final class SettingsStore: ObservableObject {
         prompterText = d.string(forKey: Key.prompterText) ?? ""
         appNotifications = d.bool(forKey: Key.appNotifications)
         mutedNotificationApps = d.stringArray(forKey: Key.mutedNotificationApps) ?? []
+        profiles = d.data(forKey: Key.profiles).flatMap { try? JSONDecoder().decode([NotchProfile].self, from: $0) } ?? []
+        activeProfile = d.string(forKey: "activeProfile")
+        lyricsEnabled = d.bool(forKey: Key.lyricsEnabled)
+        waveUsesArtworkColor = d.bool(forKey: Key.waveUsesArtworkColor)
+        liveAudioLevels = d.bool(forKey: Key.liveAudioLevels)
+        dictationEnabled = d.bool(forKey: Key.dictationEnabled)
+        windowHotkeys = d.bool(forKey: Key.windowHotkeys)
+        companionMode = d.bool(forKey: Key.companionMode)
+        airdropActivity = d.bool(forKey: Key.airdropActivity)
+        screenRecordingActivity = d.bool(forKey: Key.screenRecordingActivity)
         quietDuringFocus = d.bool(forKey: Key.quietDuringFocus)
         quietDuringCalls = d.bool(forKey: Key.quietDuringCalls)
         quietInFullScreen = d.bool(forKey: Key.quietInFullScreen)
@@ -515,5 +572,49 @@ final class SettingsStore: ObservableObject {
         for (key, value) in old where defaults.object(forKey: key) == nil {
             defaults.set(value, forKey: key)
         }
+    }
+}
+
+
+/// A saved set of panels, widgets and quiet-time rules, like MacNotch's profiles: Work, Personal, Focus.
+struct NotchProfile: Codable, Identifiable, Equatable {
+    var id: String { name }
+    var name: String
+    var tabs: [NotchTab]
+    var homeWidgets: [HomeWidget]
+    var appNotifications: Bool
+    var quietDuringFocus: Bool
+    var quietDuringCalls: Bool
+    var quietInFullScreen: Bool
+    var mediaActivityEnabled: Bool
+}
+
+extension SettingsStore {
+    /// Saves what's set now under a name, replacing a profile with the same name.
+    func saveProfile(named name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let profile = NotchProfile(name: trimmed, tabs: tabs, homeWidgets: homeWidgets, appNotifications: appNotifications,
+                                   quietDuringFocus: quietDuringFocus, quietDuringCalls: quietDuringCalls,
+                                   quietInFullScreen: quietInFullScreen, mediaActivityEnabled: mediaActivityEnabled)
+        profiles.removeAll { $0.name == trimmed }
+        profiles.append(profile)
+        activeProfile = trimmed
+    }
+
+    func apply(_ profile: NotchProfile) {
+        tabs = profile.tabs
+        homeWidgets = profile.homeWidgets
+        appNotifications = profile.appNotifications
+        quietDuringFocus = profile.quietDuringFocus
+        quietDuringCalls = profile.quietDuringCalls
+        quietInFullScreen = profile.quietInFullScreen
+        mediaActivityEnabled = profile.mediaActivityEnabled
+        activeProfile = profile.name
+    }
+
+    func deleteProfile(_ profile: NotchProfile) {
+        profiles.removeAll { $0.name == profile.name }
+        if activeProfile == profile.name { activeProfile = nil }
     }
 }

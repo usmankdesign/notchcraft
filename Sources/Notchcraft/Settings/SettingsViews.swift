@@ -226,9 +226,31 @@ struct IconRow: View {
 struct GeneralPane: View {
     @EnvironmentObject private var settings: SettingsStore
     @ViewState private var loginError: String?
+    @ViewState private var newProfile = ""
 
     var body: some View {
         Form {
+            Section {
+                ForEach(settings.profiles) { profile in
+                    HStack {
+                        IconRow(title: profile.name, symbol: settings.activeProfile == profile.name ? "checkmark.circle.fill" : "person.crop.square", tint: settings.activeProfile == profile.name ? .green : .gray)
+                        Spacer()
+                        Button("Use") { settings.apply(profile) }.disabled(settings.activeProfile == profile.name)
+                        Button("Update") { settings.saveProfile(named: profile.name) }
+                        Button(role: .destructive) { settings.deleteProfile(profile) } label: { Image(systemName: "trash") }
+                            .buttonStyle(.borderless)
+                    }
+                }
+                HStack {
+                    TextField("New profile, like Work or Personal", text: $newProfile)
+                    Button("Save Current Setup") { settings.saveProfile(named: newProfile); newProfile = "" }
+                        .disabled(newProfile.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } header: {
+                Text("Profiles")
+            } footer: {
+                Text("A profile keeps your panels, Home widgets, notification and quiet-time switches and the music activity. Switch from here, from the notch's right-click menu or from Commands.")
+            }
             Section {
                 Toggle("Open at login", isOn: Binding(
                     get: { settings.launchAtLogin },
@@ -295,7 +317,7 @@ struct AppearancePane: View {
                 .pickerStyle(.segmented)
                 LabeledContent("Corner roundness") {
                     HStack {
-                        Slider(value: $settings.cornerRadius, in: 6...30, step: 1).frame(width: 200)
+                        Slider(value: $settings.cornerRadius, in: 8...36, step: 1).frame(width: 200)
                         Text("\(Int(settings.cornerRadius)) pt").monospacedDigit().frame(width: 44, alignment: .trailing)
                     }
                 }
@@ -316,6 +338,13 @@ struct NotchPane: View {
 
     var body: some View {
         Form {
+            Section {
+                Toggle(isOn: $settings.companionMode) { IconRow(title: "This Mac has Apple's Dynamic Island", symbol: "capsule.fill", tint: .gray) }
+            } header: {
+                Text("Companion mode")
+            } footer: {
+                Text("On a MacBook Pro with Apple's own Dynamic Island, macOS shows calls, music and timers itself. Turn this on and Notchcraft stops drawing a second island: it keeps the panels, shelf, widgets and agent requests for when you hover or click.")
+            }
             Section {
                 adjustRow("Width", value: $settings.notchWidthAdjust, range: -40...40)
                 adjustRow("Height", value: $settings.notchHeightAdjust, range: -12...12)
@@ -398,6 +427,8 @@ struct ActivitiesPane: View {
                 Toggle(isOn: $settings.mediaShowWhenPaused) { IconRow(title: "Keep showing music while paused", symbol: "pause.fill", tint: .pink) }
                 Toggle(isOn: $settings.deviceBatteryAlerts) { IconRow(title: "Low battery on AirPods, mice and keyboards", symbol: "battery.25percent", tint: .red) }
                 Toggle(isOn: $settings.externalActivities) { IconRow(title: "Activities from other apps and scripts", symbol: "bolt.fill", tint: .orange) }
+                Toggle(isOn: $settings.airdropActivity) { IconRow(title: "Files arriving by AirDrop", symbol: "airplayaudio", tint: .blue) }
+                Toggle(isOn: $settings.screenRecordingActivity) { IconRow(title: "Screen recording, with a running clock", symbol: "record.circle.fill", tint: .red) }
             } header: {
                 Text("Other apps")
             } footer: {
@@ -602,6 +633,21 @@ struct MediaPane: View {
                 }
             } footer: {
                 Text("Any app that shows in Control Center's Now Playing works: Music, Spotify, Podcasts, Safari, Chrome, Arc, VLC, IINA and more.")
+            }
+            Section {
+                Toggle(isOn: $settings.liveAudioLevels) { IconRow(title: "Move the wave with the music", symbol: "waveform", tint: .pink) }
+                Toggle(isOn: $settings.waveUsesArtworkColor) { IconRow(title: "Colour the wave from the album art", symbol: "paintpalette.fill", tint: .purple) }
+            } header: {
+                Text("Music wave")
+            } footer: {
+                Text("The wave beside the camera follows the real loudness of what's playing, like Apple's. macOS asks once to let Notchcraft capture system audio: it only measures the levels and never records or sends anything.")
+            }
+            Section {
+                Toggle(isOn: $settings.lyricsEnabled) { IconRow(title: "Show synced lyrics", symbol: "quote.bubble.fill", tint: .orange) }
+            } header: {
+                Text("Lyrics")
+            } footer: {
+                Text("Lyrics come from LRCLIB, a free, open lyrics library. Only the song's title, artist, album and length are sent to look them up. They show under the controls in Now Playing and in the Lyrics widget.")
             }
         }
         .formStyle(.grouped)

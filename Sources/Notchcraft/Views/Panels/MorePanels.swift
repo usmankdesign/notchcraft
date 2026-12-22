@@ -162,7 +162,7 @@ struct TogglesPanel: View {
     @EnvironmentObject private var toggles: QuickToggles
     @EnvironmentObject private var settings: SettingsStore
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 5)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 6)
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 10) {
@@ -171,6 +171,12 @@ struct TogglesPanel: View {
             tile("Mute Mic", symbol: toggles.micMuted ? "mic.slash.fill" : "mic.fill", on: toggles.micMuted, tint: Theme.red) { toggles.toggleMic() }
             tile("Hide Desktop", symbol: "menubar.dock.rectangle", on: toggles.desktopIconsHidden, tint: Theme.mint) { toggles.toggleDesktopIcons() }
             tile("Hidden Files", symbol: toggles.hiddenFilesShown ? "eye.fill" : "eye.slash.fill", on: toggles.hiddenFilesShown, tint: Theme.yellow) { toggles.toggleHiddenFiles() }
+            if toggles.nightShiftAvailable {
+                tile("Night Shift", symbol: toggles.nightShift ? "moon.circle.fill" : "moon.circle", on: toggles.nightShift, tint: Theme.orange) { toggles.toggleNightShift() }
+            }
+            if toggles.trueToneAvailable {
+                tile("True Tone", symbol: "sun.max.circle.fill", on: toggles.trueTone, tint: Theme.yellow) { toggles.toggleTrueTone() }
+            }
             tile("Screen Clean", symbol: "sparkles.rectangle.stack.fill", on: false, tint: Theme.blue) { toggles.screenClean() }
             tile("Colour Picker", symbol: "eyedropper.halffull", on: false, tint: Theme.mint) { toggles.pickColor() }
             tile("Screenshot", symbol: "camera.viewfinder", on: false, tint: Color.white) { toggles.screenshot() }
