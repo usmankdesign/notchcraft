@@ -16,6 +16,7 @@ final class SettingsWindowController {
             let root = SettingsView()
                 .environmentObject(services.settings)
                 .environmentObject(services.mirror)
+                .environmentObject(services.notices)
                 .environmentObject(services.calendar)
                 .environmentObject(services.reminders)
                 .environmentObject(services.weather)
@@ -359,6 +360,7 @@ struct NotchPane: View {
 struct ActivitiesPane: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var mirror: NotificationMirror
+    @ViewState private var cliInstalled = CommandLineTool.isInstalled
 
     var body: some View {
         Form {
@@ -400,6 +402,17 @@ struct ActivitiesPane: View {
                 Text("Other apps")
             } footer: {
                 Text("Calls show for Zoom, Teams, FaceTime, Slack, Discord, WhatsApp, Meet in any browser and every other app using the microphone, with a running clock. Apps, scripts and Shortcuts can post their own activity: open notchcraft://activity?id=build&title=Building&progress=40, or send the same fields as JSON to the local API's /v1/activity.")
+            }
+            Section {
+                HStack {
+                    IconRow(title: cliInstalled ? "notchcraft command installed" : "notchcraft command", symbol: "terminal.fill", tint: .gray)
+                    Spacer()
+                    Button(cliInstalled ? "Reinstall" : "Install") { CommandLineTool.install { cliInstalled = $0 } }
+                }
+            } header: {
+                Text("Command line")
+            } footer: {
+                Text("Put any long job in the notch with a running clock, then a done or failed banner: notchcraft run \"Build\" -- make. Or drive an activity yourself: notchcraft start render \"Exporting\" --progress 40, then notchcraft end render. Installs to /usr/local/bin; macOS asks for your password if that folder needs it.")
             }
             Section {
                 Toggle(isOn: $settings.appNotifications) { IconRow(title: "Show notifications from every app", symbol: "bell.badge.fill", tint: .red) }

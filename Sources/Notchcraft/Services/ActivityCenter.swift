@@ -48,6 +48,8 @@ final class ActivityCenter: ObservableObject {
     @Published private(set) var tick = Date()
 
     var onNotice: ((String, String?, String, NoticeCenter.NoticeTint, NoticeCenter.Style, NSImage?) -> Void)?
+    /// Meeting mode: the next calendar event as short text ("Design review in 12m"), shown under a call.
+    var nextEventText: (() -> String?)?
 
     private let settings: SettingsStore
     private var timer: Timer?
@@ -205,13 +207,19 @@ final class ActivityCenter: ObservableObject {
                 source: .call,
                 bundleID: bundle,
                 title: known ?? Self.appName(bundle) ?? "Microphone",
-                subtitle: known != nil ? "On a call" : (isBrowser ? "Call in the browser" : "Using the microphone"),
+                subtitle: callSubtitle(known: known != nil, browser: isBrowser),
                 symbol: "phone.fill",
                 tint: .mint,
                 startedAt: callStarts[bundle],
                 priority: known != nil || isBrowser ? 90 : 40
             ))
         }
+    }
+
+    private func callSubtitle(known: Bool, browser: Bool) -> String {
+        let base = known ? "On a call" : (browser ? "Call in the browser" : "Using the microphone")
+        guard known || browser, settings.callShowsNextEvent, let next = nextEventText?() else { return base }
+        return "\(base) · Next: \(next)"
     }
 
     /// A process that opens the microphone counts only if it's an app the person can see:

@@ -79,7 +79,8 @@ final class Services {
             notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, fileURL: file, seconds: style == .banner ? 4 : 2)
         }
         activities.onNotice = { title, detail, symbol, tint, style, image in
-            notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, seconds: style == .banner ? 4 : 1.6)
+            // Device banners (a keyboard or mouse connecting) are interruptions; quick compact ones are not.
+            notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, kind: style == .banner ? .interruption : .system, seconds: style == .banner ? 4 : 1.6)
         }
         toggles.onNotice = { title, detail, symbol in
             notices.show(title, detail: detail, symbol: symbol, tint: .accent, seconds: 2)
@@ -103,7 +104,7 @@ final class Services {
             let title = item.title.isEmpty ? appName : item.title
             let detail = [item.subtitle, item.body].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: item.bundleID)
-            notices.show(title, detail: detail.isEmpty ? appName : detail, symbol: "bell.fill", tint: .white, style: .banner, image: icon, appURL: url, seconds: 5)
+            notices.show(title, detail: detail.isEmpty ? appName : detail, symbol: "bell.fill", tint: .white, style: .banner, image: icon, appURL: url, kind: .interruption, source: appName.isEmpty ? nil : appName, seconds: 5)
         }
         batteries.onLowBattery = { device, level in
             guard settingsRef.deviceBatteryAlerts else { return }
@@ -111,9 +112,26 @@ final class Services {
         }
         media.onTrackChange = { track, artwork in
             guard settingsRef.trackChangePeek else { return }
-            notices.show(track.title, detail: track.artist, symbol: "music.note", tint: .accent, style: .banner, image: artwork, seconds: 2.5)
+            notices.show(track.title, detail: track.artist, symbol: "music.note", tint: .accent, style: .banner, image: artwork, kind: .interruption, seconds: 2.5)
         }
         let activities = self.activities
+        let focus = self.focus
+        // Quiet time: other apps' interruptions wait while a focus session, a call or a full-screen app is on.
+        notices.quietCheck = {
+            if settingsRef.quietDuringCalls, activities.activities.contains(where: { $0.source == .call && $0.priority >= 80 }) { return "On a call" }
+            if settingsRef.quietDuringFocus, focus.isRunning { return "Focus" }
+            if settingsRef.quietInFullScreen, FullScreen.isFrontmostFullScreen() { return "Full screen" }
+            return nil
+        }
+        notices.summarizeHeld = { settingsRef.quietSummary }
+        let calendar = self.calendar
+        activities.nextEventText = {
+            guard let next = calendar.events.first(where: { $0.start > Date() }) else { return nil }
+            let minutes = Int((next.start.timeIntervalSinceNow / 60).rounded(.up))
+            guard minutes <= 120 else { return nil }
+            let title = next.title.count > 22 ? String(next.title.prefix(21)) + "…" : next.title
+            return minutes < 60 ? "\(title) in \(minutes)m" : "\(title) at \(next.start.formatted(date: .omitted, time: .shortened))"
+        }
         agents.onActivity = { [weak self] fields in
             guard self?.settings.externalActivities ?? false else { return "live activities from other apps are off in Settings" }
             return activities.apply(fields)

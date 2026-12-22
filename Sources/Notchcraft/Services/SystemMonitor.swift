@@ -201,9 +201,17 @@ final class SystemMonitor: ObservableObject {
 
 /// Short alerts in the closed notch, like the Dynamic Island's system alerts.
 /// A compact notice sits beside the camera; a banner grows the notch to show a title, detail and picture.
+///
+/// Every alert goes through one signal policy, so no source can flood the notch:
+/// - the same alert twice within a few seconds is shown once;
+/// - alerts wait their turn instead of covering each other, and a backlog plays faster;
+/// - interruptions (other apps' notifications, device and track banners) are held while the person is busy
+///   (a focus session, a call, a full-screen app) and summed up in one banner when that ends.
 @MainActor
 final class NoticeCenter: ObservableObject {
     enum Style { case compact, banner }
+    /// System alerts always show. Interruptions can be held during quiet time.
+    enum Kind { case system, interruption }
 
     struct Notice: Identifiable, Equatable {
         let id = UUID()
@@ -219,6 +227,13 @@ final class NoticeCenter: ObservableObject {
         var appURL: URL? = nil
         /// A battery level to draw as a battery on the right, for charging and low-battery banners.
         var battery: Int? = nil
+        var kind: Kind = .system
+        var seconds: Double = 4
+        /// The name of the app it came from, for the quiet-time summary.
+        var source: String? = nil
+        var date = Date()
+
+        var key: String { "\(title)|\(detail ?? "")" }
 
         static func == (lhs: Notice, rhs: Notice) -> Bool { lhs.id == rhs.id }
     }
@@ -227,7 +242,29 @@ final class NoticeCenter: ObservableObject {
 
     @Published private(set) var current: Notice?
     @Published private(set) var recent: [Notice] = []
+    /// Interruptions held during quiet time, oldest first.
+    @Published private(set) var held: [Notice] = []
+    /// Why interruptions are being held right now ("Focus", "On a call", "Full screen"), or nil.
+    @Published private(set) var quietReason: String?
+
+    /// Asked once a second and before each interruption: the reason to hold interruptions, or nil.
+    var quietCheck: (() -> String?)?
+    /// Whether to show one summary banner when quiet time ends.
+    var summarizeHeld: (() -> Bool)?
+
+    private var queue: [Notice] = []
+    private var lastShown: [String: Date] = [:]
     private var task: Task<Void, Never>?
+    private var clock: Timer?
+
+    static let duplicateWindow: TimeInterval = 6
+    static let maxQueue = 6
+
+    init() {
+        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshQuiet() }
+        }
+    }
 
     func show(
         _ title: String,
@@ -240,22 +277,99 @@ final class NoticeCenter: ObservableObject {
         progress: Double? = nil,
         appURL: URL? = nil,
         battery: Int? = nil,
+        kind: Kind = .system,
+        source: String? = nil,
         seconds: Double = 4
     ) {
-        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint, style: style, image: image, fileURL: fileURL, progress: progress, appURL: appURL, battery: battery)
-        current = notice
+        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint, style: style, image: image, fileURL: fileURL, progress: progress, appURL: appURL, battery: battery, kind: kind, seconds: seconds, source: source)
+        submit(notice)
+    }
+
+    private func submit(_ notice: Notice) {
+        let now = Date()
+        // Signal policy, rule 1: the same alert twice in a few seconds is one alert.
+        if let last = lastShown[notice.key], now.timeIntervalSince(last) < Self.duplicateWindow { return }
+        if current?.key == notice.key || queue.contains(where: { $0.key == notice.key }) { return }
+        lastShown[notice.key] = now
+        if lastShown.count > 200 { lastShown = lastShown.filter { now.timeIntervalSince($0.value) < 60 } }
+
+        // Rule 2: interruptions wait while the person is busy.
+        if notice.kind == .interruption, let reason = quietCheck?() {
+            quietReason = reason
+            held.append(notice)
+            if held.count > 50 { held.removeFirst(held.count - 50) }
+            remember(notice)
+            return
+        }
+
+        remember(notice)
+        // Rule 3: a compact alert replaces another compact one (volume, copy, unlock); everything else queues.
+        if let shown = current, !(shown.style == .compact && notice.style == .compact) {
+            queue.append(notice)
+            if queue.count > Self.maxQueue { queue.removeFirst(queue.count - Self.maxQueue) }
+            return
+        }
+        present(notice)
+    }
+
+    private func remember(_ notice: Notice) {
         recent.insert(notice, at: 0)
-        if recent.count > 20 { recent.removeLast(recent.count - 20) }
+        if recent.count > 30 { recent.removeLast(recent.count - 30) }
+    }
+
+    private func present(_ notice: Notice) {
+        current = notice
+        // A backlog plays faster, but every banner stays long enough to read.
+        let seconds = queue.isEmpty ? notice.seconds : max(1.8, notice.seconds * 0.6)
         task?.cancel()
         task = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
-            self?.current = nil
+            self?.advance()
+        }
+    }
+
+    private func advance() {
+        current = nil
+        guard !queue.isEmpty else { return }
+        let next = queue.removeFirst()
+        // Let the notch close for a beat between banners, like the Dynamic Island.
+        task = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(260))
+            guard !Task.isCancelled else { return }
+            self?.present(next)
         }
     }
 
     func dismiss() {
         task?.cancel()
         current = nil
+        advance()
+    }
+
+    /// Shows everything that was held, as one summary, and empties the hold.
+    func releaseHeld() {
+        let items = held
+        held.removeAll()
+        guard !items.isEmpty else { return }
+        if items.count == 1, let only = items.first {
+            var copy = only
+            copy.kind = .system
+            lastShown[copy.key] = nil
+            submit(Notice(symbol: copy.symbol, title: copy.title, detail: copy.detail, tint: copy.tint, style: .banner, image: copy.image, fileURL: copy.fileURL, progress: copy.progress, appURL: copy.appURL, battery: copy.battery, kind: .system, seconds: copy.seconds, source: copy.source))
+            return
+        }
+        guard summarizeHeld?() ?? true else { return }
+        var apps: [String] = []
+        for item in items { if let name = item.source, !apps.contains(name) { apps.append(name) } }
+        let named = apps.prefix(3).joined(separator: ", ") + (apps.count > 3 ? " and \(apps.count - 3) more" : "")
+        let image = items.last?.image
+        submit(Notice(symbol: "bell.badge.fill", title: "\(items.count) notifications while you were busy", detail: named.isEmpty ? nil : named, tint: .white, style: .banner, image: image, fileURL: nil, progress: nil, kind: .system, seconds: 6))
+    }
+
+    private func refreshQuiet() {
+        let reason = quietCheck?()
+        if reason != quietReason { quietReason = reason }
+        if reason == nil, !held.isEmpty { releaseHeld() }
     }
 }

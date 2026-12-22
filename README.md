@@ -63,6 +63,20 @@ Notchcraft asks for each permission only when you first use the feature that nee
 
 Notchcraft does not need Accessibility or Screen Recording. Following the pointer across apps uses ordinary mouse-move monitoring.
 
+## Quiet time and the command line
+
+Notchcraft holds other apps' notifications while you're on a call, in a focus session or watching something full screen, then shows one summary banner when you're free. Alerts from your Mac (battery, timers) always show. Repeated alerts are shown once, and alerts take turns instead of covering each other. Each rule has a switch in Settings › Notifications.
+
+The `notchcraft` command ships inside the app (Settings › Live Activities › Command line › Install):
+
+```sh
+notchcraft run "Build" -- make release            # running clock in the notch, then done or failed
+notchcraft start render "Exporting film" --progress 40 --symbol film.fill
+notchcraft update render "Exporting film" --progress 80
+notchcraft end render
+notchcraft notify "Backup finished" "312 GB"
+```
+
 ## Coding-agent approvals
 
 Notchcraft runs a small HTTP server on `127.0.0.1:47821`. It only accepts connections from this Mac, refuses requests that come from web pages, and checks a token kept in `~/Library/Application Support/Notchcraft/agent-token` (mode 600).

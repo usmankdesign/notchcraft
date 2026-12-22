@@ -189,6 +189,11 @@ final class SettingsStore: ObservableObject {
         static let prompterText = "prompterText"
         static let appNotifications = "appNotifications"
         static let mutedNotificationApps = "mutedNotificationApps"
+        static let quietDuringFocus = "quietDuringFocus"
+        static let quietDuringCalls = "quietDuringCalls"
+        static let quietInFullScreen = "quietInFullScreen"
+        static let quietSummary = "quietSummary"
+        static let callShowsNextEvent = "callShowsNextEvent"
         static let lowBatteryActivity = "lowBatteryActivity"
         static let mediaShowWhenPaused = "mediaShowWhenPaused"
         static let trackChangePeek = "trackChangePeek"
@@ -280,6 +285,11 @@ final class SettingsStore: ObservableObject {
     @Published var prompterText: String { didSet { defaults.set(prompterText, forKey: Key.prompterText) } }
     @Published var appNotifications: Bool { didSet { defaults.set(appNotifications, forKey: Key.appNotifications) } }
     @Published var mutedNotificationApps: [String] { didSet { defaults.set(mutedNotificationApps, forKey: Key.mutedNotificationApps) } }
+    @Published var quietDuringFocus: Bool { didSet { defaults.set(quietDuringFocus, forKey: Key.quietDuringFocus) } }
+    @Published var quietDuringCalls: Bool { didSet { defaults.set(quietDuringCalls, forKey: Key.quietDuringCalls) } }
+    @Published var quietInFullScreen: Bool { didSet { defaults.set(quietInFullScreen, forKey: Key.quietInFullScreen) } }
+    @Published var quietSummary: Bool { didSet { defaults.set(quietSummary, forKey: Key.quietSummary) } }
+    @Published var callShowsNextEvent: Bool { didSet { defaults.set(callShowsNextEvent, forKey: Key.callShowsNextEvent) } }
     @Published var lowBatteryActivity: Bool { didSet { defaults.set(lowBatteryActivity, forKey: Key.lowBatteryActivity) } }
     @Published var mediaShowWhenPaused: Bool { didSet { defaults.set(mediaShowWhenPaused, forKey: Key.mediaShowWhenPaused) } }
     @Published var trackChangePeek: Bool { didSet { defaults.set(trackChangePeek, forKey: Key.trackChangePeek) } }
@@ -355,6 +365,11 @@ final class SettingsStore: ObservableObject {
             Key.prompterSpeed: 1.0,
             Key.prompterSize: 20,
             Key.appNotifications: true,
+            Key.quietDuringFocus: true,
+            Key.quietDuringCalls: true,
+            Key.quietInFullScreen: true,
+            Key.quietSummary: true,
+            Key.callShowsNextEvent: true,
             Key.lowBatteryActivity: true,
             Key.mediaShowWhenPaused: false,
             Key.trackChangePeek: true,
@@ -451,6 +466,11 @@ final class SettingsStore: ObservableObject {
         prompterText = d.string(forKey: Key.prompterText) ?? ""
         appNotifications = d.bool(forKey: Key.appNotifications)
         mutedNotificationApps = d.stringArray(forKey: Key.mutedNotificationApps) ?? []
+        quietDuringFocus = d.bool(forKey: Key.quietDuringFocus)
+        quietDuringCalls = d.bool(forKey: Key.quietDuringCalls)
+        quietInFullScreen = d.bool(forKey: Key.quietInFullScreen)
+        quietSummary = d.bool(forKey: Key.quietSummary)
+        callShowsNextEvent = d.bool(forKey: Key.callShowsNextEvent)
         lowBatteryActivity = d.bool(forKey: Key.lowBatteryActivity)
         mediaShowWhenPaused = d.bool(forKey: Key.mediaShowWhenPaused)
         trackChangePeek = d.bool(forKey: Key.trackChangePeek)

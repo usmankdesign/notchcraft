@@ -30,6 +30,10 @@ if [ -f "$BRIDGE" ]; then
 else
   echo "warning: libMediaRemoteBridge.dylib not found; Now Playing will cover Music and Spotify only" >&2
 fi
+# The command-line tool ships inside the app; Settings › Live Activities installs it.
+cp "$ROOT/scripts/notchcraft" "$APP/Contents/Resources/notchcraft"
+chmod +x "$APP/Contents/Resources/notchcraft"
+
 if [ -f "$ROOT/Resources/AppIcon.icns" ]; then
   cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
   /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string AppIcon" "$APP/Contents/Info.plist" 2>/dev/null || true

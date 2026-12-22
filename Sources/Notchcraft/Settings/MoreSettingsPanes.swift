@@ -67,6 +67,7 @@ struct BehaviorPane: View {
 struct NotificationsPane: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var mirror: NotificationMirror
+    @EnvironmentObject private var notices: NoticeCenter
     @ViewState private var apps: [String] = []
 
     var body: some View {
@@ -89,6 +90,26 @@ struct NotificationsPane: View {
                 Text("Notifications")
             } footer: {
                 Text("Messages from WhatsApp, Messages, Mail, Slack and every other app grow the notch into a banner with the app's icon. Click one to open the app. macOS keeps notifications in a private database, so this needs Full Disk Access. They're read on this Mac only and never sent anywhere.")
+            }
+
+            Section {
+                Toggle(isOn: $settings.quietDuringCalls) { IconRow(title: "Hold notifications during calls", symbol: "phone.fill", tint: .green) }
+                Toggle(isOn: $settings.quietDuringFocus) { IconRow(title: "Hold notifications during a focus session", symbol: "moon.fill", tint: .indigo) }
+                Toggle(isOn: $settings.quietInFullScreen) { IconRow(title: "Hold notifications while an app is full screen", symbol: "arrow.up.left.and.arrow.down.right", tint: .blue) }
+                Toggle(isOn: $settings.quietSummary) { IconRow(title: "Show a summary when quiet time ends", symbol: "bell.badge.fill", tint: .orange) }
+                Toggle(isOn: $settings.callShowsNextEvent) { IconRow(title: "Show the next event during a call", symbol: "calendar", tint: .red) }
+                if let reason = notices.quietReason {
+                    HStack {
+                        IconRow(title: "Quiet now: \(reason)", symbol: "hourglass", tint: .gray)
+                        Spacer()
+                        Text(notices.held.isEmpty ? "Nothing held" : "\(notices.held.count) held").foregroundStyle(.secondary)
+                        if !notices.held.isEmpty { Button("Show now") { notices.releaseHeld() } }
+                    }
+                }
+            } header: {
+                Text("Quiet time")
+            } footer: {
+                Text("Other apps' notifications wait while you're on a call, in a focus session or watching something full screen, then show as one summary. Alerts from your Mac, such as low battery and timers, always show. The same alert twice in a few seconds is shown once, and alerts take turns instead of covering each other.")
             }
 
             Section {
