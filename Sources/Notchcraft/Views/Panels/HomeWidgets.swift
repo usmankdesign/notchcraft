@@ -259,6 +259,8 @@ struct CalendarWeekWidget: View {
         return HStack(spacing: 0) {
             Text(today.formatted(.dateTime.month(.abbreviated)))
                 .font(.system(size: 17, weight: .bold, design: .rounded))
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.trailing, 8)
             ForEach(days, id: \.self) { day in
                 let isToday = cal.isDate(day, inSameDayAs: today)

@@ -38,9 +38,15 @@ struct NotchGeometry: Equatable {
         }
     }
 
+    /// The open notch takes about two thirds of the screen's width, so a MacBook fits five widgets
+    /// and a row of panels, and an external display gets room to match.
+    var openContentWidth: CGFloat {
+        min(1180, max(Self.openContentWidth, (screenFrame.width * 0.64).rounded()))
+    }
+
     func openSize(scale: CGFloat) -> CGSize {
         CGSize(
-            width: (Self.openContentWidth * scale).rounded() + Self.openTopRadius * 2,
+            width: (min(openContentWidth * scale, screenFrame.width - 40)).rounded() + Self.openTopRadius * 2,
             height: max((Self.openContentHeight * scale).rounded(), closedSize.height + 176)
         )
     }

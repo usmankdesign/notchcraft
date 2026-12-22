@@ -471,22 +471,48 @@ struct ExpandedNotchView: View {
     }
 
     /// Tabs sit to the left of the camera, status and controls to its right.
+    /// Panels sit to the left of the camera. Any that don't fit go into a More menu on the right,
+    /// next to pin and Settings, so every panel is always one click away.
     private var header: some View {
         let cameraGap = vm.geometry.hasHardwareNotch ? vm.baseSize.width + 20 : 20
         let sideWidth = max(120, (vm.openSize.width - NotchGeometry.openTopRadius * 2 - 36 - cameraGap) / 2)
+        let slot: CGFloat = 34
+        let fitting = max(1, Int(sideWidth / slot))
+        let tabs = settings.tabs
+        var shown = Array(tabs.prefix(fitting))
+        // The selected panel always shows in the row, even when it lives in the More menu.
+        if !shown.contains(vm.tab), tabs.contains(vm.tab), let last = shown.indices.last { shown[last] = vm.tab }
+        let overflow = tabs.filter { !shown.contains($0) }
         return HStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    ForEach(settings.tabs) { tab in
-                        TabButton(tab: tab, isSelected: vm.tab == tab, badge: badge(for: tab)) {
-                            vm.tab = tab
-                        }
+            HStack(spacing: 2) {
+                ForEach(shown) { tab in
+                    TabButton(tab: tab, isSelected: vm.tab == tab, badge: badge(for: tab)) {
+                        vm.tab = tab
                     }
                 }
             }
             .frame(width: sideWidth, alignment: .leading)
             Spacer(minLength: cameraGap)
             HStack(spacing: 6) {
+                if !overflow.isEmpty {
+                    Menu {
+                        ForEach(overflow) { tab in
+                            Button { vm.tab = tab } label: { Label(tab.title, systemImage: tab.symbol) }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.grid.3x3.fill").font(.system(size: 11, weight: .semibold))
+                            Text("More").font(.system(size: 12, weight: .semibold))
+                        }
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .background(Capsule().fill(Theme.surface))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help("More panels")
+                }
                 IconButton(
                     symbol: vm.isPinned ? "pin.fill" : "pin",
                     label: vm.isPinned ? "Unpin" : "Keep open",
