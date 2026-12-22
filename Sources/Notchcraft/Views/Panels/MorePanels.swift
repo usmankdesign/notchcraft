@@ -365,19 +365,36 @@ struct WeatherCard: View {
     var body: some View {
         Card {
             if let now = weather.current {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("\(Int(now.temperature.rounded()))°")
+                            .font(.system(size: 34, weight: .semibold, design: .rounded))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(WeatherService.describe(now.code)).font(.system(size: 12, weight: .semibold))
+                            Text("H \(Int(now.high.rounded()))°  L \(Int(now.low.rounded()))°")
+                                .font(.system(size: 11)).foregroundStyle(Theme.secondary).monospacedDigit()
+                        }
+                        Spacer(minLength: 0)
                         Image(systemName: WeatherService.symbol(for: now.code))
                             .symbolRenderingMode(.multicolor)
-                            .font(.system(size: 24))
-                        Spacer()
-                        Text("\(Int(now.temperature.rounded()))°")
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .font(.system(size: 22))
+                    }
+                    if !now.place.isEmpty {
+                        Label(now.place, systemImage: "location.fill")
+                            .font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    Text(WeatherService.describe(now.code)).font(.system(size: 12, weight: .semibold))
-                    Text("H \(Int(now.high.rounded()))°  L \(Int(now.low.rounded()))°\(now.place.isEmpty ? "" : " · \(now.place)")")
-                        .font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
+                    HStack(spacing: 0) {
+                        ForEach(now.hours.dropFirst().prefix(5)) { hour in
+                            VStack(spacing: 3) {
+                                Text(hour.label).font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.tertiary)
+                                Image(systemName: WeatherService.symbol(for: hour.code))
+                                    .symbolRenderingMode(.multicolor).font(.system(size: 12))
+                                Text("\(Int(hour.temperature.rounded()))°").font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
@@ -512,25 +529,28 @@ struct SystemMiniCard: View {
     @EnvironmentObject private var stats: SystemStats
 
     var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Label("CPU", systemImage: "cpu").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
-                    Spacer()
-                    Text("\(Int((stats.cpu * 100).rounded()))%").font(.system(size: 15, weight: .bold, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(Theme.mint).contentTransition(.numericText())
-                }
-                Sparkline(values: stats.cpuHistory, tint: Theme.mint).frame(maxHeight: .infinity)
-                HStack {
-                    Label("Memory", systemImage: "memorychip").font(.system(size: 11)).foregroundStyle(Theme.secondary)
-                    Spacer()
-                    Text(stats.memoryTotal > 0 ? "\(Int((stats.memoryUsed / stats.memoryTotal * 100).rounded()))%" : "–")
-                        .font(.system(size: 11, weight: .semibold)).monospacedDigit()
-                }
-            }
+        HStack(spacing: 8) {
+            tile("cpu", stats.cpu, stats.cpuHistory, Theme.mint)
+            tile("memorychip", stats.memoryTotal > 0 ? stats.memoryUsed / stats.memoryTotal : 0, stats.memoryHistory, Theme.blue)
         }
         .onAppear { stats.begin() }
         .onDisappear { stats.end() }
+    }
+
+    private func tile(_ symbol: String, _ value: Double, _ history: [Double], _ tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                Spacer(minLength: 0)
+                Text("\(Int((value * 100).rounded()))%")
+                    .font(.system(size: 14, weight: .bold, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(tint).contentTransition(.numericText())
+            }
+            Sparkline(values: history, tint: tint).frame(maxHeight: .infinity)
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
     }
 }
 

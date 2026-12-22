@@ -159,6 +159,9 @@ struct SettingsView: View {
         } detail: {
             detail(for: selection ?? .general)
                 .navigationTitle((selection ?? .general).title)
+                .onReceive(NotificationCenter.default.publisher(for: .notchcraftShowPane)) { note in
+                    if let raw = note.object as? String, let pane = SettingsPane(rawValue: raw) { selection = pane }
+                }
         }
         .frame(minWidth: 700, minHeight: 480)
     }

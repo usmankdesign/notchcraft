@@ -145,6 +145,7 @@ final class AppCoordinator {
 
 extension Notification.Name {
     static let notchcraftOpenSettings = Notification.Name("app.notchcraft.openSettings")
+    static let notchcraftShowPane = Notification.Name("app.notchcraft.showPane")
 }
 
 /// An NSMenuItem that runs a closure, so menus don't need an Objective-C target.

@@ -97,6 +97,15 @@ struct NotchRootView: View {
                     vm.handleDrop(providers)
                 }
                 .onExitCommand { vm.close() }
+                .contextMenu {
+                    Button("Customize Widgets…") {
+                        NotificationCenter.default.post(name: .notchcraftOpenSettings, object: nil)
+                        NotificationCenter.default.post(name: .notchcraftShowPane, object: SettingsPane.panels.rawValue)
+                    }
+                    Button("Settings…") { NotificationCenter.default.post(name: .notchcraftOpenSettings, object: nil) }
+                    Divider()
+                    Button("Quit Notchcraft") { NSApp.terminate(nil) }
+                }
 
                 if let secondary {
                     MinimalBubble(vm: vm, activity: secondary)
@@ -431,9 +440,6 @@ struct ExpandedNotchView: View {
             .frame(width: sideWidth, alignment: .leading)
             Spacer(minLength: cameraGap)
             HStack(spacing: 6) {
-                if let battery = system.battery {
-                    BatteryGlyph(battery: battery)
-                }
                 IconButton(
                     symbol: vm.isPinned ? "pin.fill" : "pin",
                     label: vm.isPinned ? "Unpin" : "Keep open",

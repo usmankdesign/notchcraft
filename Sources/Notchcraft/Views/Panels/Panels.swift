@@ -20,15 +20,17 @@ struct HomePanel: View {
     var body: some View {
         VStack(spacing: 8) {
             LiveNowStrip()
-            cards
+            cards.environment(\.cardsAreBare, true)
         }
         .animation(.spring(duration: 0.4, bounce: 0.2), value: activities.activities.map(\.id))
     }
 
     private var cards: some View {
-        HStack(spacing: 10) {
-            ForEach(settings.homeWidgets) { item in
+        HStack(spacing: 14) {
+            ForEach(Array(settings.homeWidgets.enumerated()), id: \.element) { index, item in
+                if index > 0 { WidgetDivider() }
                 widget(item)
+                    .frame(maxWidth: item.preferredWidth ?? .infinity)
             }
             if settings.homeWidgets.isEmpty {
                 widgetEmpty(symbol: "square.grid.2x2", title: "Pick your widgets in Settings › Widgets", action: "Choose") {
@@ -41,78 +43,13 @@ struct HomePanel: View {
     @ViewBuilder private func widget(_ item: HomeWidget) -> some View {
         switch item {
         case .media:
-            Card {
-                if let track = media.nowPlaying {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 10) {
-                            ArtworkView(image: media.artwork ?? media.appIcon(), size: 42, radius: 10)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(track.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                                Text(track.artist).font(.system(size: 11)).foregroundStyle(Theme.secondary).lineLimit(1)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                        HStack(spacing: 6) {
-                            IconButton(symbol: "backward.fill", label: "Previous track", size: 28) { media.previous() }
-                            IconButton(symbol: track.isPlaying ? "pause.fill" : "play.fill", label: track.isPlaying ? "Pause" : "Play", size: 32, filled: true) { media.playPause() }
-                            IconButton(symbol: "forward.fill", label: "Next track", size: 28) { media.next() }
-                        }
-                    }
-                } else {
-                    widgetEmpty(symbol: "music.note", title: "Nothing playing", action: "Open Music") { media.openPlayer("com.apple.Music") }
-                }
-            }
-            .onTapGesture(count: 2) { vm.tab = .media }
+            HomeMediaWidget()
         case .calendar:
-            Card {
-                if let next = calendar.events.first {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(eventLabel(next))
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .foregroundStyle(Theme.accent)
-                        Text(next.title).font(.system(size: 13, weight: .semibold)).lineLimit(2)
-                        Spacer(minLength: 0)
-                        if let url = next.meetingURL {
-                            Button { NSWorkspace.shared.open(url) } label: {
-                                Label("Join", systemImage: "video.fill")
-                            }
-                            .buttonStyle(PillButtonStyle(kind: .accent))
-                        }
-                    }
-                } else if !calendar.hasAccess {
-                    widgetEmpty(symbol: "calendar", title: "See your next meeting", action: "Allow") { calendar.requestAccess() }
-                } else {
-                    widgetEmpty(symbol: "calendar", title: "Nothing coming up", action: nil) {}
-                }
-            }
-
+            CalendarWeekWidget()
         case .weather:
             WeatherCard()
         case .focus:
-            Card {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        ZStack {
-                            Circle().stroke(Theme.surfaceStrong, lineWidth: 4)
-                            Circle().trim(from: 0, to: focus.progress)
-                                .stroke(Theme.mint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                        }
-                        .frame(width: 34, height: 34)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(formatClock(focus.remaining))
-                                .font(.system(size: 17, weight: .bold, design: .rounded))
-                                .monospacedDigit()
-                                .contentTransition(.numericText(countsDown: true))
-                            Text(focus.phase.title).font(.system(size: 11)).foregroundStyle(Theme.secondary)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    Button(focus.isRunning ? "Pause" : (focus.isPaused ? "Resume" : "Start")) { focus.toggle() }
-                        .buttonStyle(PillButtonStyle(kind: .mint))
-                }
-            }
-            .frame(width: 150)
+            FocusDialWidget()
         case .glance:
             VStack(spacing: 8) {
                 statusTile(symbol: "tray.full.fill", value: "\(shelf.items.count)", label: "On shelf") { vm.tab = .shelf }

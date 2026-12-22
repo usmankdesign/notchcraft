@@ -17,6 +17,7 @@ final class SystemStats: ObservableObject {
     @Published private(set) var cpu: Double = 0
     @Published private(set) var cpuHistory: [Double] = Array(repeating: 0, count: 30)
     @Published private(set) var memoryUsed: Double = 0
+    @Published private(set) var memoryHistory: [Double] = Array(repeating: 0, count: 30)
     @Published private(set) var memoryTotal: Double = Double(ProcessInfo.processInfo.physicalMemory)
     @Published private(set) var diskFree: Double = 0
     @Published private(set) var diskTotal: Double = 0
@@ -59,6 +60,10 @@ final class SystemStats: ObservableObject {
             lastTicks = ticks
         }
         memoryUsed = Self.memoryInUse()
+        if memoryTotal > 0 {
+            memoryHistory.append(memoryUsed / memoryTotal)
+            if memoryHistory.count > 30 { memoryHistory.removeFirst(memoryHistory.count - 30) }
+        }
         if let net = Self.networkBytes() {
             let now = Date()
             if let last = lastNet, now > last.at, net.rx >= last.rx, net.tx >= last.tx {
@@ -154,6 +159,14 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
         var low: Double
         var code: Int
         var place: String
+        var hours: [Hour] = []
+    }
+
+    struct Hour: Equatable, Identifiable {
+        var id: String { label }
+        let label: String
+        let temperature: Double
+        let code: Int
     }
 
     @Published private(set) var current: Current?
@@ -207,19 +220,33 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     private func fetch(_ location: CLLocation) async {
         lastFetch = Date()
         let lat = location.coordinate.latitude, lon = location.coordinate.longitude
-        guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(lat)&longitude=\(lon)&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto") else { return }
+        guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(lat)&longitude=\(lon)&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&forecast_hours=6&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto") else { return }
         guard let (data, _) = try? await URLSession.shared.data(from: url),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let now = json["current"] as? [String: Any],
               let daily = json["daily"] as? [String: Any]
         else { return }
         let place = (try? await CLGeocoder().reverseGeocodeLocation(location).first?.locality) ?? ""
+        var hours: [Hour] = []
+        if let hourly = json["hourly"] as? [String: Any],
+           let times = hourly["time"] as? [String],
+           let temps = hourly["temperature_2m"] as? [Double],
+           let codes = hourly["weather_code"] as? [Int] {
+            let parser = DateFormatter()
+            parser.dateFormat = "yyyy-MM-dd'T'HH:mm"
+            for index in 0..<min(times.count, temps.count, codes.count, 6) {
+                let date = parser.date(from: times[index]) ?? Date()
+                let label = index == 0 ? "Now" : date.formatted(.dateTime.hour())
+                hours.append(Hour(label: label, temperature: temps[index], code: codes[index]))
+            }
+        }
         current = Current(
             temperature: now["temperature_2m"] as? Double ?? 0,
             high: (daily["temperature_2m_max"] as? [Double])?.first ?? 0,
             low: (daily["temperature_2m_min"] as? [Double])?.first ?? 0,
             code: now["weather_code"] as? Int ?? 0,
-            place: place
+            place: place,
+            hours: hours
         )
     }
 

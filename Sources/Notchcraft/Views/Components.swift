@@ -59,13 +59,36 @@ struct PressableStyle: ButtonStyle {
 struct Card<Content: View>: View {
     var padding: CGFloat = 12
     @ViewBuilder var content: () -> Content
+    /// On Home, widgets sit straight on the notch's black, separated by hairlines, like system UI.
+    @Environment(\.cardsAreBare) private var bare
 
     var body: some View {
         content()
-            .padding(padding)
+            .padding(bare ? 4 : padding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.06), lineWidth: 0.5))
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(bare ? Color.clear : Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(bare ? 0 : 0.06), lineWidth: 0.5))
+    }
+}
+
+private struct CardsAreBareKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var cardsAreBare: Bool {
+        get { self[CardsAreBareKey.self] }
+        set { self[CardsAreBareKey.self] = newValue }
+    }
+}
+
+/// The hairline between Home widgets.
+struct WidgetDivider: View {
+    var body: some View {
+        Rectangle()
+            .fill(LinearGradient(colors: [.clear, Color.white.opacity(0.12), .clear], startPoint: .top, endPoint: .bottom))
+            .frame(width: 1)
+            .padding(.vertical, 6)
     }
 }
 
