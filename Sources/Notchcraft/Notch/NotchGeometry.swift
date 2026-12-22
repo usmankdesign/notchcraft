@@ -16,7 +16,8 @@ struct NotchGeometry: Equatable {
         let value = UserDefaults.standard.double(forKey: "cornerRadius")
         return value > 0 ? CGFloat(value) : 16
     }
-    static var closedTopRadius: CGFloat { screenCornerRadius }
+    /// The closed notch keeps the small flare that sits flush with the camera housing.
+    static let closedTopRadius: CGFloat = 6
     /// The same radius as the MacBook display's own rounded top corners, so the open notch's
     /// outer curves read as part of the screen's edge.
     static var openTopRadius: CGFloat { screenCornerRadius }
