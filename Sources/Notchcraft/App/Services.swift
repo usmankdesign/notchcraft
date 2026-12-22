@@ -92,6 +92,11 @@ final class Services {
         if settings.remindersSync { reminders.start() }
         batteries.start()
         mirror.start()
+        clipboard.onCopy = { text in
+            guard settingsRef.openOnCopy else { return }
+            let preview = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
+            notices.show("Copied", detail: String(preview.prefix(60)), symbol: "doc.on.doc.fill", tint: .accent, seconds: 1.8)
+        }
         mirror.onNotification = { item in
             let icon = NSWorkspace.shared.urlForApplication(withBundleIdentifier: item.bundleID).map { NSWorkspace.shared.icon(forFile: $0.path) }
             let appName = ActivityCenter.appName(item.bundleID) ?? ""

@@ -89,6 +89,7 @@ final class ActivityCenter: ObservableObject {
         let unlock = distributed.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.settings.unlockActivity else { return }
+                if self.settings.lockSound { NSSound(named: "Pop")?.play() }
                 self.onNotice?("Unlocked", nil, "lock.open.fill", .white, .compact, nil)
             }
         }
@@ -287,18 +288,10 @@ final class ActivityCenter: ObservableObject {
             btLastDisconnect[name] = now
             return
         }
-        let symbol: String
-        switch kind {
-        case .keyboard: symbol = "keyboard.fill"
-        case .mouse: symbol = "magicmouse.fill"
-        case .trackpad: symbol = "rectangle.and.hand.point.up.left.fill"
-        case .gamepad: symbol = "gamecontroller.fill"
-        case .phone: symbol = "iphone"
-        default: symbol = "dot.radiowaves.left.and.right"
-        }
-        var detail = connected ? "Connected" : "Disconnected"
-        if connected, let battery { detail += " · \(battery)%" }
-        onNotice?(name, detail, symbol, connected ? .blue : .white, .banner, nil)
+        let symbol = DeviceBatteries.Device(name: name, kind: "\(kind)").symbol
+        var detail = "Connected"
+        if let battery { detail += " · \(battery)%" }
+        onNotice?(name, detail, symbol, .blue, .banner, nil)
     }
 
     private func screensChanged() {
@@ -452,11 +445,11 @@ final class BluetoothWatcher: NSObject {
         if let token = device.register(forDisconnectNotification: self, selector: #selector(disconnected(_:device:))) {
             disconnects.append(token)
         }
-        let name = device.name ?? ""
-        let kind = Self.kind(of: device)
-        // Battery levels appear a moment after the device connects.
+        // The name and battery level arrive a moment after the link comes up, so read them then.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            self?.onChange?(name, true, kind, Self.battery(named: name))
+            let name = device.name ?? ""
+            guard !name.isEmpty else { return }
+            self?.onChange?(name, true, Self.kind(of: device), Self.battery(named: name))
         }
     }
 

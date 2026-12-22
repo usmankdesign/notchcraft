@@ -30,6 +30,7 @@ final class AppCoordinator {
         hotKey = HotKeyCenter.register(id: 1, keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey)) { [weak self] in
             self?.toggleFromHotKey()
         }
+        registerTabShortcuts()
 
         observers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -43,6 +44,12 @@ final class AppCoordinator {
             MainActor.assumeIsolated { self?.showSettings() }
         })
 
+        services.settings.$tabShortcuts
+            .dropFirst()
+            .removeDuplicates()
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.registerTabShortcuts() } }
+            .store(in: &cancellables)
+
         services.settings.$showOnAllDisplays
             .dropFirst()
             .removeDuplicates()
@@ -51,6 +58,7 @@ final class AppCoordinator {
             .store(in: &cancellables)
 
         services.agents.onNewRequest = { [weak self] _ in
+            if self?.services.settings.agentSound == true { NSSound(named: "Glass")?.play() }
             self?.primary?.presentAgentRequest()
         }
         services.agents.onQueueEmptied = { [weak self] in
@@ -120,6 +128,25 @@ final class AppCoordinator {
 
     private func showSettings() {
         settingsWindow.show()
+    }
+
+    /// ⌃⌘1 to ⌃⌘9 open the panels in their order, from any app.
+    private var tabHotKeys: [EventHotKeyRef] = []
+
+    private func registerTabShortcuts() {
+        tabHotKeys.forEach { UnregisterEventHotKey($0) }
+        tabHotKeys.removeAll()
+        guard services.settings.tabShortcuts else { return }
+        let keys = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
+        for (index, key) in keys.enumerated() {
+            let ref = HotKeyCenter.register(id: UInt32(100 + index), keyCode: UInt32(key), modifiers: UInt32(controlKey | cmdKey)) { [weak self] in
+                guard let self else { return }
+                let tabs = self.services.settings.tabs
+                guard index < tabs.count else { return }
+                self.controllers.first?.open(tab: tabs[index], pin: false)
+            }
+            if let ref { tabHotKeys.append(ref) }
+        }
     }
 
     func handle(_ url: URL) {

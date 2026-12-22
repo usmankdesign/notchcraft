@@ -3,7 +3,7 @@ import Foundation
 import ServiceManagement
 
 enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
-    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts
+    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts, prompter
 
     var id: String { rawValue }
 
@@ -23,6 +23,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .toggles: "Quick Toggles"
         case .translate: "Translate"
         case .shortcuts: "Shortcuts"
+        case .prompter: "Prompter"
         }
     }
 
@@ -42,12 +43,13 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .toggles: "switch.2"
         case .translate: "translate"
         case .shortcuts: "square.2.layers.3d.fill"
+        case .prompter: "text.alignleft"
         }
     }
 
-    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .toggles, .system, .shortcuts, .translate, .agent, .timers, .notes, .mirror, .launch, .clipboard]
+    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .toggles, .system, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
     /// Tabs added after the first release, shown once to people who already set up their tab order.
-    static let addedLater: [NotchTab] = [.toggles, .system, .shortcuts, .translate]
+    static let addedLater: [NotchTab] = [.toggles, .system, .shortcuts, .translate, .prompter]
 }
 
 /// The widgets on the Home panel, in the order the person picks in Settings › Widgets.
@@ -173,6 +175,17 @@ final class SettingsStore: ObservableObject {
         static let screenshotActivity = "screenshotActivity"
         static let screenshotsToShelf = "screenshotsToShelf"
         static let downloadActivity = "downloadActivity"
+        static let tabShortcuts = "tabShortcuts"
+        static let widgetDividers = "widgetDividers"
+        static let agentSound = "agentSound"
+        static let openOnCopy = "openOnCopy"
+        static let playerShowsProgress = "playerShowsProgress"
+        static let lockSound = "lockSound"
+        static let showDownloadInFinder = "showDownloadInFinder"
+        static let closeDelay = "closeDelay"
+        static let prompterSpeed = "prompterSpeed"
+        static let prompterSize = "prompterSize"
+        static let prompterText = "prompterText"
         static let appNotifications = "appNotifications"
         static let mutedNotificationApps = "mutedNotificationApps"
         static let lowBatteryActivity = "lowBatteryActivity"
@@ -252,6 +265,17 @@ final class SettingsStore: ObservableObject {
     @Published var screenshotActivity: Bool { didSet { defaults.set(screenshotActivity, forKey: Key.screenshotActivity) } }
     @Published var screenshotsToShelf: Bool { didSet { defaults.set(screenshotsToShelf, forKey: Key.screenshotsToShelf) } }
     @Published var downloadActivity: Bool { didSet { defaults.set(downloadActivity, forKey: Key.downloadActivity) } }
+    @Published var tabShortcuts: Bool { didSet { defaults.set(tabShortcuts, forKey: Key.tabShortcuts) } }
+    @Published var widgetDividers: Bool { didSet { defaults.set(widgetDividers, forKey: Key.widgetDividers) } }
+    @Published var agentSound: Bool { didSet { defaults.set(agentSound, forKey: Key.agentSound) } }
+    @Published var openOnCopy: Bool { didSet { defaults.set(openOnCopy, forKey: Key.openOnCopy) } }
+    @Published var playerShowsProgress: Bool { didSet { defaults.set(playerShowsProgress, forKey: Key.playerShowsProgress) } }
+    @Published var lockSound: Bool { didSet { defaults.set(lockSound, forKey: Key.lockSound) } }
+    @Published var showDownloadInFinder: Bool { didSet { defaults.set(showDownloadInFinder, forKey: Key.showDownloadInFinder) } }
+    @Published var closeDelay: Double { didSet { defaults.set(closeDelay, forKey: Key.closeDelay) } }
+    @Published var prompterSpeed: Double { didSet { defaults.set(prompterSpeed, forKey: Key.prompterSpeed) } }
+    @Published var prompterSize: Double { didSet { defaults.set(prompterSize, forKey: Key.prompterSize) } }
+    @Published var prompterText: String { didSet { defaults.set(prompterText, forKey: Key.prompterText) } }
     @Published var appNotifications: Bool { didSet { defaults.set(appNotifications, forKey: Key.appNotifications) } }
     @Published var mutedNotificationApps: [String] { didSet { defaults.set(mutedNotificationApps, forKey: Key.mutedNotificationApps) } }
     @Published var lowBatteryActivity: Bool { didSet { defaults.set(lowBatteryActivity, forKey: Key.lowBatteryActivity) } }
@@ -317,6 +341,16 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
+            Key.tabShortcuts: true,
+            Key.widgetDividers: true,
+            Key.agentSound: false,
+            Key.openOnCopy: false,
+            Key.playerShowsProgress: true,
+            Key.lockSound: false,
+            Key.showDownloadInFinder: true,
+            Key.closeDelay: 0.3,
+            Key.prompterSpeed: 1.0,
+            Key.prompterSize: 20,
             Key.appNotifications: true,
             Key.lowBatteryActivity: true,
             Key.mediaShowWhenPaused: false,
@@ -350,12 +384,12 @@ final class SettingsStore: ObservableObject {
 
         let storedTabs = (d.stringArray(forKey: Key.tabs) ?? []).compactMap(NotchTab.init(rawValue:))
         var chosenTabs = storedTabs.isEmpty ? NotchTab.defaultOrder : storedTabs
-        if !d.bool(forKey: "addedTabs.v2") {
+        if !d.bool(forKey: "addedTabs.v3") {
             for tab in NotchTab.addedLater where !chosenTabs.contains(tab) {
                 let index = min(chosenTabs.firstIndex(of: .shelf).map { $0 + 1 } ?? chosenTabs.count, chosenTabs.count)
                 chosenTabs.insert(tab, at: index)
             }
-            d.set(true, forKey: "addedTabs.v2")
+            d.set(true, forKey: "addedTabs.v3")
             d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
         }
         tabs = chosenTabs
@@ -400,6 +434,17 @@ final class SettingsStore: ObservableObject {
         screenshotActivity = d.bool(forKey: Key.screenshotActivity)
         screenshotsToShelf = d.bool(forKey: Key.screenshotsToShelf)
         downloadActivity = d.bool(forKey: Key.downloadActivity)
+        tabShortcuts = d.bool(forKey: Key.tabShortcuts)
+        widgetDividers = d.bool(forKey: Key.widgetDividers)
+        agentSound = d.bool(forKey: Key.agentSound)
+        openOnCopy = d.bool(forKey: Key.openOnCopy)
+        playerShowsProgress = d.bool(forKey: Key.playerShowsProgress)
+        lockSound = d.bool(forKey: Key.lockSound)
+        showDownloadInFinder = d.bool(forKey: Key.showDownloadInFinder)
+        closeDelay = d.double(forKey: Key.closeDelay)
+        prompterSpeed = d.double(forKey: Key.prompterSpeed)
+        prompterSize = d.double(forKey: Key.prompterSize)
+        prompterText = d.string(forKey: Key.prompterText) ?? ""
         appNotifications = d.bool(forKey: Key.appNotifications)
         mutedNotificationApps = d.stringArray(forKey: Key.mutedNotificationApps) ?? []
         lowBatteryActivity = d.bool(forKey: Key.lowBatteryActivity)

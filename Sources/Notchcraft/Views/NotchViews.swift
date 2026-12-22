@@ -527,6 +527,7 @@ struct ExpandedNotchView: View {
         case .toggles: TogglesPanel()
         case .translate: TranslatePanel()
         case .shortcuts: ShortcutsPanel()
+        case .prompter: PrompterPanel()
         }
     }
 }

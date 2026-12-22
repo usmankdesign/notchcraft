@@ -271,6 +271,9 @@ final class ClipboardHistory: ObservableObject {
         return sorted.filter { $0.text.localizedCaseInsensitiveContains(trimmed) }
     }
 
+    /// Called with each new copy, for the optional peek in the notch.
+    var onCopy: ((String) -> Void)?
+
     func setEnabled(_ enabled: Bool) {
         timer?.invalidate()
         timer = nil
@@ -295,6 +298,7 @@ final class ClipboardHistory: ObservableObject {
         let wasPinned = entries.first(where: { $0.text == text })?.isPinned ?? false
         entries.removeAll { $0.text == text }
         entries.insert(Entry(text: text, date: Date(), appName: NSWorkspace.shared.frontmostApplication?.localizedName, isPinned: wasPinned), at: 0)
+        onCopy?(text)
         let unpinned = entries.filter { !$0.isPinned }
         if unpinned.count > limit, let oldest = unpinned.last {
             entries.removeAll { $0.id == oldest.id }

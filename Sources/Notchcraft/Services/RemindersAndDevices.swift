@@ -92,10 +92,10 @@ final class DeviceBatteries: ObservableObject {
         var id: String { name }
         let name: String
         let kind: String
-        var main: Int?
-        var left: Int?
-        var right: Int?
-        var caseLevel: Int?
+        var main: Int? = nil
+        var left: Int? = nil
+        var right: Int? = nil
+        var caseLevel: Int? = nil
 
         var lowest: Int? { [main, left, right].compactMap { $0 }.min() }
 
@@ -109,6 +109,7 @@ final class DeviceBatteries: ObservableObject {
             if lower.contains("trackpad") { return "rectangle.and.hand.point.up.left.fill" }
             if lower.contains("mouse") || kind.contains("mouse") { return "magicmouse.fill" }
             if lower.contains("controller") || kind.contains("gamepad") { return "gamecontroller.fill" }
+            if kind.contains("trackpad") { return "rectangle.and.hand.point.up.left.fill" }
             return "dot.radiowaves.left.and.right"
         }
     }

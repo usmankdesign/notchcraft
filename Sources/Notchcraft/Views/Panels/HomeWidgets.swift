@@ -62,6 +62,7 @@ extension HomeWidget {
 /// Big artwork, the track in system type, and plain transport controls, straight on the black.
 struct HomeMediaWidget: View {
     @EnvironmentObject private var media: MediaController
+    static let players = ["com.apple.Music", "com.spotify.client", "com.apple.podcasts", "com.apple.TV"]
 
     var body: some View {
         if let track = media.nowPlaying {
@@ -96,9 +97,19 @@ struct HomeMediaWidget: View {
                     .overlay(Image(systemName: "music.note").font(.system(size: 26, weight: .medium)).foregroundStyle(Theme.tertiary))
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Not Playing").font(.system(size: 15, weight: .semibold))
-                    Text("Music, Spotify, browsers and more").font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(2)
+                    Text("Start something to play").font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(1)
                     Spacer(minLength: 4)
-                    Button("Open Music") { media.openPlayer("com.apple.Music") }.buttonStyle(PillButtonStyle())
+                    HStack(spacing: 8) {
+                        ForEach(Self.players, id: \.self) { bundle in
+                            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) {
+                                Button { media.openPlayer(bundle) } label: {
+                                    Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 28, height: 28)
+                                }
+                                .buttonStyle(PressableStyle())
+                                .help("Open \(ActivityCenter.appName(bundle) ?? "")")
+                            }
+                        }
+                    }
                 }
             }
             .frame(maxHeight: .infinity)

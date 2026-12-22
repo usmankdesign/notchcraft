@@ -593,3 +593,85 @@ struct TogglesMiniCard: View {
         .animation(.spring(duration: 0.3, bounce: 0.3), value: on)
     }
 }
+
+// MARK: - Prompter
+
+/// A teleprompter in the notch: your script scrolls right under the camera, so you keep eye contact on calls and recordings.
+struct PrompterPanel: View {
+    @EnvironmentObject private var settings: SettingsStore
+    @State private var isRunning = false
+    @State private var offset: CGFloat = 0
+    @State private var editing = false
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(spacing: 8) {
+                IconButton(symbol: isRunning ? "pause.fill" : "play.fill", label: isRunning ? "Pause" : "Start scrolling", size: 34, filled: true) {
+                    if settings.prompterText.isEmpty { editing = true } else { isRunning.toggle() }
+                }
+                IconButton(symbol: "backward.end.fill", label: "Back to the start", size: 28) {
+                    isRunning = false
+                    offset = 0
+                }
+                IconButton(symbol: editing ? "checkmark" : "pencil", label: editing ? "Done editing" : "Edit the script", size: 28) {
+                    editing.toggle()
+                    if editing { isRunning = false }
+                }
+            }
+            if editing || settings.prompterText.isEmpty {
+                TextEditor(text: $settings.prompterText)
+                    .font(.system(size: 14))
+                    .scrollContentBackground(.hidden)
+                    .padding(8)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
+                    .overlay(alignment: .topLeading) {
+                        if settings.prompterText.isEmpty {
+                            Text("Paste or type your script, then press play")
+                                .font(.system(size: 14)).foregroundStyle(Theme.tertiary)
+                                .padding(.horizontal, 13).padding(.vertical, 8)
+                                .allowsHitTesting(false)
+                        }
+                    }
+            } else {
+                GeometryReader { proxy in
+                    TimelineView(.animation(paused: !isRunning)) { context in
+                        Text(settings.prompterText)
+                            .font(.system(size: settings.prompterSize, weight: .semibold, design: .rounded))
+                            .lineSpacing(settings.prompterSize * 0.3)
+                            .frame(width: proxy.size.width, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .background(GeometryReader { text in Color.clear.preference(key: PrompterHeightKey.self, value: text.size.height) })
+                            .offset(y: proxy.size.height * 0.35 - offset)
+                            .onChange(of: context.date) { _, _ in step(visible: proxy.size.height) }
+                    }
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+                    .clipped()
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2), .init(color: .black, location: 0.8), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+                    .onPreferenceChange(PrompterHeightKey.self) { contentHeight = $0 }
+                    .gesture(DragGesture().onChanged { value in
+                        offset = max(0, offset - value.translation.height / 8)
+                    })
+                }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Speed").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                Slider(value: $settings.prompterSpeed, in: 0.3...3)
+                Text("Text size").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                Slider(value: $settings.prompterSize, in: 14...34)
+            }
+            .frame(width: 140)
+        }
+    }
+
+    private func step(visible: CGFloat) {
+        guard isRunning else { return }
+        offset += CGFloat(settings.prompterSpeed) * 0.5
+        if offset > contentHeight + visible * 0.2 { isRunning = false }
+    }
+}
+
+private struct PrompterHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}

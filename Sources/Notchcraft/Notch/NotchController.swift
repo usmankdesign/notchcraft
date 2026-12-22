@@ -187,7 +187,7 @@ final class NotchController {
             openTask = nil
             guard vm.isOpen, !vm.isPinned, closeTask == nil else { return }
             closeTask = Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(320))
+                try? await Task.sleep(for: .seconds(max(0.05, self?.services.settings.closeDelay ?? 0.3)))
                 guard let self, !Task.isCancelled else { return }
                 self.closeTask = nil
                 if !self.vm.isPinned && !self.hitRect().contains(NSEvent.mouseLocation) && !self.isTyping {

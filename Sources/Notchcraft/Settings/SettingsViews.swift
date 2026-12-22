@@ -16,6 +16,10 @@ final class SettingsWindowController {
             let root = SettingsView()
                 .environmentObject(services.settings)
                 .environmentObject(services.mirror)
+                .environmentObject(services.calendar)
+                .environmentObject(services.reminders)
+                .environmentObject(services.weather)
+                .environmentObject(services.batteries)
                 .environmentObject(services.agents)
                 .environmentObject(services.focus)
                 .environmentObject(services.launch)
@@ -57,7 +61,7 @@ enum AppInfo {
 // MARK: - Layout, in the style of System Settings
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, notch, activities, panels, media, shelf, agents, timers, launcher, about
+    case general, appearance, notch, behavior, activities, notifications, panels, media, shelf, agents, timers, launcher, shortcuts, permissions, about
 
     var id: String { rawValue }
 
@@ -66,6 +70,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: "General"
         case .appearance: "Appearance"
         case .notch: "Notch & Displays"
+        case .behavior: "Behavior"
+        case .notifications: "Notifications"
+        case .shortcuts: "Keyboard Shortcuts"
+        case .permissions: "Permissions"
         case .activities: "Live Activities"
         case .panels: "Panels & Widgets"
         case .media: "Now Playing"
@@ -82,6 +90,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: "gearshape.fill"
         case .appearance: "paintbrush.fill"
         case .notch: "macbook"
+        case .behavior: "cursorarrow.motionlines"
+        case .notifications: "bell.badge.fill"
+        case .shortcuts: "command"
+        case .permissions: "hand.raised.fill"
         case .activities: "bell.badge.fill"
         case .panels: "square.grid.2x2.fill"
         case .media: "play.fill"
@@ -98,6 +110,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general: .gray
         case .appearance: .indigo
         case .notch: .blue
+        case .behavior: .teal
+        case .notifications: .red
+        case .shortcuts: .gray
+        case .permissions: .blue
         case .activities: .red
         case .panels: .teal
         case .media: .pink
@@ -110,10 +126,10 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     }
 
     static let groups: [[SettingsPane]] = [
-        [.general, .appearance, .notch],
-        [.activities, .panels],
+        [.general, .appearance, .notch, .behavior],
+        [.activities, .notifications, .panels],
         [.media, .shelf, .agents, .timers, .launcher],
-        [.about]
+        [.shortcuts, .permissions, .about]
     ]
 }
 
@@ -173,6 +189,10 @@ struct SettingsView: View {
         case .general: GeneralPane()
         case .appearance: AppearancePane()
         case .notch: NotchPane()
+        case .behavior: BehaviorPane()
+        case .notifications: NotificationsPane()
+        case .shortcuts: ShortcutsPane()
+        case .permissions: PermissionsPane()
         case .activities: ActivitiesPane()
         case .panels: PanelsPane()
         case .media: MediaPane()

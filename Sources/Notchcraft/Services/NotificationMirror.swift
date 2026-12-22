@@ -51,6 +51,32 @@ final class NotificationMirror: ObservableObject {
         }
     }
 
+    /// A made-up notification so the banner can be previewed from Settings.
+    func showSample() {
+        onNotification?(Item(id: -1, bundleID: "com.apple.MobileSMS", title: "Notchcraft", subtitle: nil, body: "This is how notifications from every app look in the notch."))
+    }
+
+    /// Apps that have notifications in the database, newest first, for the per-app switches in Settings.
+    func knownApps() async -> [String] {
+        await Task.detached { () -> [String] in
+            var db: OpaquePointer?
+            guard sqlite3_open_v2(Self.databaseURL.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { sqlite3_close(db); return [] }
+            defer { sqlite3_close(db) }
+            var statement: OpaquePointer?
+            let query = "SELECT a.identifier FROM record r JOIN app a ON a.app_id = r.app_id GROUP BY a.identifier ORDER BY MAX(r.rec_id) DESC LIMIT 60"
+            guard sqlite3_prepare_v2(db, query, -1, &statement, nil) == SQLITE_OK else { return [] }
+            defer { sqlite3_finalize(statement) }
+            var result: [String] = []
+            while sqlite3_step(statement) == SQLITE_ROW {
+                if let text = sqlite3_column_text(statement, 0) {
+                    let bundle = String(cString: text)
+                    if NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil { result.append(bundle) }
+                }
+            }
+            return result
+        }.value
+    }
+
     private func poll() {
         guard settings.appNotifications else { return }
         let after = lastID

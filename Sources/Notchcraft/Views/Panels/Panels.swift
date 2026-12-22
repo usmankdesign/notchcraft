@@ -32,7 +32,10 @@ struct HomePanel: View {
             let layout = HomeWidget.layout(settings.homeWidgets, width: proxy.size.width)
             HStack(spacing: 0) {
                 ForEach(Array(layout.enumerated()), id: \.element.widget) { index, slot in
-                    if index > 0 { WidgetDivider().padding(.horizontal, HomeWidget.gap / 2 - 0.5) }
+                    if index > 0 {
+                        if settings.widgetDividers { WidgetDivider().padding(.horizontal, HomeWidget.gap / 2 - 0.5) }
+                        else { Color.clear.frame(width: HomeWidget.gap) }
+                    }
                     widget(slot.widget)
                         .frame(width: slot.width)
                         .clipped()
