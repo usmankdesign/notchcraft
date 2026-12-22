@@ -141,8 +141,9 @@ final class NotchViewModel: ObservableObject {
         let base = baseSize
         let swell: CGFloat = isHovering ? 1 : 0
         let activity = liveActivity
-        var wing = activity.wing
-        if wing == 0 && showsPrivacyDots { wing = 20 }
+        var wing = max(activity.wing, measuredWing(for: activity))
+        // The green and orange privacy dots sit after the trailing content, so make room for them too.
+        if showsPrivacyDots { wing = wing == 0 ? 22 : wing + 20 }
         var height = base.height + swell * 3
         if case .banner = activity { height = base.height + Self.bannerExtraHeight }
         return CGSize(
@@ -226,5 +227,52 @@ final class NotchViewModel: ObservableObject {
             self?.open(tab: .shelf)
         }
         return true
+    }
+
+    // MARK: Fitting the content
+
+    /// How far the closed notch has to reach on each side of the camera to fit what the activity
+    /// shows, so a call clock, a countdown or a title never wraps or gets cut.
+    func measuredWing(for activity: LiveActivity) -> CGFloat {
+        let inset: CGFloat = 9 + 6
+        switch activity {
+        case .none, .banner: return 0
+        case .hud: return 40 + inset
+        case .drop: return Self.width("Drop") + inset
+        case .media: return 20 + inset
+        case .agent(let count): return Self.width("\(count)") + 14 + inset
+        case .notice(let notice): return min(170, Self.width(notice.title)) + inset
+        case .focus: return Self.width(Self.clockTemplate(services.focus.remaining)) + inset
+        case .timer:
+            let remaining = services.timers.nextToFinish?.remaining(at: services.timers.tick) ?? 0
+            return Self.width(Self.clockTemplate(remaining)) + inset
+        case .meeting(let minutes): return Self.width("\(minutes)m") + inset
+        case .lowBattery(let level): return max(Self.width("\(level)%"), 30) + inset
+        case .app(let app):
+            var trailing: CGFloat = 20
+            if let started = app.startedAt {
+                // Symbol, a little space, then the clock.
+                trailing = 14 + 4 + Self.width(Self.clockTemplate(Date().timeIntervalSince(started)))
+            } else if let ends = app.endsAt {
+                trailing = Self.width(Self.clockTemplate(ends.timeIntervalSinceNow))
+            } else if app.progress != nil {
+                trailing = 16
+            } else if let text = app.trailing {
+                trailing = Self.width(text)
+            }
+            return max(20, trailing) + inset
+        }
+    }
+
+    /// The clock's text with every digit as "8", so the width only changes when the format does (e.g. past an hour).
+    static func clockTemplate(_ seconds: TimeInterval) -> String {
+        String(formatClock(max(0, seconds)).map { $0.isNumber ? "8" : $0 })
+    }
+
+    static func width(_ text: String) -> CGFloat {
+        let base = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 12) } ?? base
+        let measured = (text as NSString).size(withAttributes: [.font: font]).width
+        return ceil(measured) + 2
     }
 }

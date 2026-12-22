@@ -217,11 +217,15 @@ struct ClosedNotchView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 leading
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.leading, 9)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Color.clear.frame(width: base.width)
                 HStack(spacing: 6) {
                     trailing
+                        .lineLimit(1)
+                        .fixedSize()
                     if vm.showsPrivacyDots { privacyDots }
                 }
                 .padding(.trailing, 9)
