@@ -28,7 +28,7 @@ final class NotificationMirror: ObservableObject {
         self.settings = settings
     }
 
-    static var databaseURL: URL {
+    nonisolated static var databaseURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Group Containers/group.com.apple.usernoted/db2/db")
     }
