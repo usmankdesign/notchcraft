@@ -292,10 +292,16 @@ struct AppearancePane: View {
                     ForEach(NotchSize.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                LabeledContent("Corner roundness") {
+                    HStack {
+                        Slider(value: $settings.cornerRadius, in: 6...30, step: 1).frame(width: 200)
+                        Text("\(Int(settings.cornerRadius)) pt").monospacedDigit().frame(width: 44, alignment: .trailing)
+                    }
+                }
             } header: {
                 Text("Open notch")
             } footer: {
-                Text("Glass uses Liquid Glass on macOS 26 and later, and a frosted material on earlier versions. Colors follow your accent color in System Settings › Appearance.")
+                Text("Corner roundness sets the curves where the notch meets the top of the screen. Match it to your display's own rounded corners. Glass uses Liquid Glass on macOS 26 and later, and a frosted material on earlier versions. Colors follow your accent color in System Settings › Appearance.")
             }
         }
         .formStyle(.grouped)

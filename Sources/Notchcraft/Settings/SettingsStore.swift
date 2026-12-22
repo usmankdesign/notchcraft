@@ -175,6 +175,7 @@ final class SettingsStore: ObservableObject {
         static let screenshotActivity = "screenshotActivity"
         static let screenshotsToShelf = "screenshotsToShelf"
         static let downloadActivity = "downloadActivity"
+        static let cornerRadius = "cornerRadius"
         static let tabShortcuts = "tabShortcuts"
         static let widgetDividers = "widgetDividers"
         static let agentSound = "agentSound"
@@ -265,6 +266,7 @@ final class SettingsStore: ObservableObject {
     @Published var screenshotActivity: Bool { didSet { defaults.set(screenshotActivity, forKey: Key.screenshotActivity) } }
     @Published var screenshotsToShelf: Bool { didSet { defaults.set(screenshotsToShelf, forKey: Key.screenshotsToShelf) } }
     @Published var downloadActivity: Bool { didSet { defaults.set(downloadActivity, forKey: Key.downloadActivity) } }
+    @Published var cornerRadius: Double { didSet { defaults.set(cornerRadius, forKey: Key.cornerRadius) } }
     @Published var tabShortcuts: Bool { didSet { defaults.set(tabShortcuts, forKey: Key.tabShortcuts) } }
     @Published var widgetDividers: Bool { didSet { defaults.set(widgetDividers, forKey: Key.widgetDividers) } }
     @Published var agentSound: Bool { didSet { defaults.set(agentSound, forKey: Key.agentSound) } }
@@ -341,6 +343,7 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
+            Key.cornerRadius: 16.0,
             Key.tabShortcuts: true,
             Key.widgetDividers: true,
             Key.agentSound: false,
@@ -434,6 +437,7 @@ final class SettingsStore: ObservableObject {
         screenshotActivity = d.bool(forKey: Key.screenshotActivity)
         screenshotsToShelf = d.bool(forKey: Key.screenshotsToShelf)
         downloadActivity = d.bool(forKey: Key.downloadActivity)
+        cornerRadius = d.double(forKey: Key.cornerRadius)
         tabShortcuts = d.bool(forKey: Key.tabShortcuts)
         widgetDividers = d.bool(forKey: Key.widgetDividers)
         agentSound = d.bool(forKey: Key.agentSound)
