@@ -75,20 +75,21 @@ struct HomeMediaWidget: View {
                     Text(track.title)
                         .font(.system(size: 15, weight: .semibold))
                         .lineLimit(1)
-                    Text(track.artist)
+                    Text(track.artist.isEmpty ? track.appName : track.artist)
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
-                    Spacer(minLength: 6)
                     HStack(spacing: 18) {
                         transport("backward.fill", "Previous track", size: 15) { media.previous() }
                         transport(track.isPlaying ? "pause.fill" : "play.fill", track.isPlaying ? "Pause" : "Play", size: 22) { media.playPause() }
                         transport("forward.fill", "Next track", size: 15) { media.next() }
                     }
+                    .padding(.top, 8)
+                    .padding(.leading, -6)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: .infinity)
+            .frame(maxHeight: .infinity, alignment: .center)
         } else {
             HStack(spacing: 14) {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
