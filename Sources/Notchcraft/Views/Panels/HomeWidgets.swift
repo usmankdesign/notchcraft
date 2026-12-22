@@ -11,7 +11,7 @@ extension HomeWidget {
         case .media: 250
         case .calendar: 240
         case .weather: 170
-        case .focus: 240
+        case .focus: 210
         case .reminders: 190
         case .glance: 130
         case .system: 160
@@ -145,7 +145,7 @@ struct FocusDialWidget: View {
     private static let presets = [15, 25, 45, 60]
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
             dial
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
@@ -167,7 +167,7 @@ struct FocusDialWidget: View {
                                 Text("\(minutes)")
                                     .font(.system(size: 11, weight: .semibold, design: .rounded))
                                     .foregroundStyle(settings.focusMinutes == minutes ? Color.black : Color.white)
-                                    .frame(width: 30, height: 22)
+                                    .frame(width: 26, height: 22)
                                     .background(Capsule().fill(settings.focusMinutes == minutes ? tint : Theme.surfaceStrong))
                             }
                             .buttonStyle(PressableStyle())
@@ -200,7 +200,7 @@ struct FocusDialWidget: View {
                 .animation(.easeInOut(duration: 0.4), value: focus.progress)
             VStack(spacing: 0) {
                 Text(formatClock(focus.isActive ? focus.remaining : TimeInterval(settings.focusMinutes * 60)))
-                    .font(.system(size: 19, weight: .semibold, design: .rounded))
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText(countsDown: true))
                 Text(focus.isPaused ? "Paused" : focus.isRunning ? "left" : "min")
@@ -208,7 +208,7 @@ struct FocusDialWidget: View {
                     .foregroundStyle(Theme.tertiary)
             }
         }
-        .frame(width: 82, height: 82)
+        .frame(width: 72, height: 72)
         .contentShape(Circle())
         .gesture(minutesDrag)
         .onTapGesture { focus.toggle() }

@@ -184,6 +184,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
 
     func refreshIfNeeded() {
         guard Date().timeIntervalSince(lastFetch) > 1800 || current == nil, !fetching else { return }
+        if current != nil { scheduleRetry() }
         fetching = true
         switch manager.authorizationStatus {
         case .notDetermined:
@@ -199,22 +200,55 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
             try? await Task.sleep(for: .seconds(4))
             guard let self, self.current == nil || Date().timeIntervalSince(self.lastFetch) > 1800 else {
                 self?.fetching = false
+                self?.scheduleRetry()
                 return
             }
             await self.fetchApproximate()
             self.fetching = false
+            self.scheduleRetry()
         }
     }
 
     private var fetching = false
 
+    /// The approximate place of the network connection, from the first of three free lookups that answers.
+    /// Each can be rate-limited or blocked on some networks, which is what left the widget on "Getting weather…".
     private func fetchApproximate() async {
-        guard let url = URL(string: "https://ipapi.co/json/"),
-              let (data, _) = try? await URLSession.shared.data(from: url),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let lat = json["latitude"] as? Double, let lon = json["longitude"] as? Double
-        else { return }
-        await fetch(CLLocation(latitude: lat, longitude: lon), knownPlace: json["city"] as? String)
+        let sources: [(String, String, String, String)] = [
+            ("https://ipapi.co/json/", "latitude", "longitude", "city"),
+            ("https://ipwho.is/", "latitude", "longitude", "city"),
+            ("https://get.geojs.io/v1/ip/geo.json", "latitude", "longitude", "city"),
+        ]
+        for (address, latKey, lonKey, cityKey) in sources {
+            guard let url = URL(string: address),
+                  let reply = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 6)),
+                  let json = try? JSONSerialization.jsonObject(with: reply.0) as? [String: Any],
+                  let lat = Self.coordinate(json[latKey]), let lon = Self.coordinate(json[lonKey])
+            else { continue }
+            await fetch(CLLocation(latitude: lat, longitude: lon), knownPlace: json[cityKey] as? String)
+            if current != nil { return }
+        }
+    }
+
+    /// Some lookups send coordinates as numbers, others as strings.
+    private static func coordinate(_ value: Any?) -> Double? {
+        if let value = value as? Double { return value }
+        if let value = value as? NSNumber { return value.doubleValue }
+        if let value = value as? String { return Double(value) }
+        return nil
+    }
+
+    private var retryTask: Task<Void, Never>?
+
+    /// Keeps trying every 30 seconds until the first reading arrives, then every half hour.
+    private func scheduleRetry() {
+        retryTask?.cancel()
+        retryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(self?.current == nil ? 30 : 1800))
+            guard let self, !Task.isCancelled else { return }
+            self.lastFetch = .distantPast
+            self.refreshIfNeeded()
+        }
     }
 
     func requestPermission() {
@@ -244,8 +278,8 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
         lastFetch = Date()
         let lat = location.coordinate.latitude, lon = location.coordinate.longitude
         guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(lat)&longitude=\(lon)&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&forecast_hours=6&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto") else { return }
-        guard let (data, _) = try? await URLSession.shared.data(from: url),
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        guard let reply = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 8)),
+              let json = try? JSONSerialization.jsonObject(with: reply.0) as? [String: Any],
               let now = json["current"] as? [String: Any],
               let daily = json["daily"] as? [String: Any]
         else { return }

@@ -97,6 +97,7 @@ final class Services {
         shortcuts.reload()
         if settings.remindersSync { reminders.start() }
         batteries.start()
+        weather.refreshIfNeeded()
         mirror.start()
         clipboard.onCopy = { text in
             guard settingsRef.openOnCopy else { return }
