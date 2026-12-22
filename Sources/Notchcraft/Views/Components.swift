@@ -182,7 +182,7 @@ struct PillButtonStyle: ButtonStyle {
 private struct PillButtonBody: View {
     let configuration: ButtonStyle.Configuration
     let kind: PillButtonStyle.Kind
-    @State private var isHovering = false
+    @ViewState private var isHovering = false
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {

@@ -158,3 +158,9 @@ final class LockedBox<Value>: @unchecked Sendable {
         return value
     }
 }
+
+import SwiftUI
+
+/// SwiftUI's view state, used through a type alias. In the macOS 27 SDK `@State` is a macro whose
+/// plugin only ships with Xcode, so this alias lets the app build with the Command Line Tools too.
+typealias ViewState = SwiftUI.State

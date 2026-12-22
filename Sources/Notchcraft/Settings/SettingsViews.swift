@@ -153,7 +153,7 @@ struct SettingsIcon: View {
 }
 
 struct SettingsView: View {
-    @State private var selection: SettingsPane? = .general
+    @ViewState private var selection: SettingsPane? = .general
 
     var body: some View {
         NavigationSplitView {
@@ -224,7 +224,7 @@ struct IconRow: View {
 
 struct GeneralPane: View {
     @EnvironmentObject private var settings: SettingsStore
-    @State private var loginError: String?
+    @ViewState private var loginError: String?
 
     var body: some View {
         Form {
@@ -632,10 +632,10 @@ struct ShelfPane: View {
 struct AgentsPane: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var agents: AgentServer
-    @State private var portText = ""
-    @State private var installMessage: String?
-    @State private var showToken = false
-    @State private var copied: String?
+    @ViewState private var portText = ""
+    @ViewState private var installMessage: String?
+    @ViewState private var showToken = false
+    @ViewState private var copied: String?
 
     var body: some View {
         Form {
@@ -788,8 +788,8 @@ struct TimersPane: View {
 
 struct LauncherPane: View {
     @EnvironmentObject private var launch: LaunchStore
-    @State private var linkTitle = ""
-    @State private var linkURL = ""
+    @ViewState private var linkTitle = ""
+    @ViewState private var linkURL = ""
 
     var body: some View {
         Form {

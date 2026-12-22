@@ -193,7 +193,7 @@ struct MediaPanel: View {
 struct ProgressScrubber: View {
     let duration: Double
     @EnvironmentObject private var media: MediaController
-    @State private var dragFraction: Double?
+    @ViewState private var dragFraction: Double?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { context in
@@ -407,7 +407,7 @@ struct DropTarget: View {
     let title: String
     let subtitle: String
     let perform: ([URL]) -> Void
-    @State private var isTargeted = false
+    @ViewState private var isTargeted = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -435,7 +435,7 @@ struct DropTarget: View {
 struct ShelfTile: View {
     let item: ShelfItem
     @EnvironmentObject private var shelf: ShelfStore
-    @State private var isHovering = false
+    @ViewState private var isHovering = false
 
     var body: some View {
         let url = shelf.url(for: item)
@@ -708,8 +708,8 @@ struct TimersPanel: View {
 
 struct NotesPanel: View {
     @EnvironmentObject private var notes: NotesStore
-    @State private var mode = 0
-    @State private var newTodo = ""
+    @ViewState private var mode = 0
+    @ViewState private var newTodo = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -895,7 +895,7 @@ enum AppCamera {
 
 struct LaunchPanel: View {
     @EnvironmentObject private var launch: LaunchStore
-    @State private var mode = 0
+    @ViewState private var mode = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1004,7 +1004,7 @@ struct LaunchPanel: View {
 struct ClipboardPanel: View {
     @EnvironmentObject private var clipboard: ClipboardHistory
     @EnvironmentObject private var settings: SettingsStore
-    @State private var copiedID: UUID?
+    @ViewState private var copiedID: UUID?
 
     var body: some View {
         if !settings.clipboardEnabled {

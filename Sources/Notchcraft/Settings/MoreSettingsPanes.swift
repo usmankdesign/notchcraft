@@ -67,7 +67,7 @@ struct BehaviorPane: View {
 struct NotificationsPane: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var mirror: NotificationMirror
-    @State private var apps: [String] = []
+    @ViewState private var apps: [String] = []
 
     var body: some View {
         Form {
@@ -182,7 +182,7 @@ struct PermissionsPane: View {
     @EnvironmentObject private var calendar: CalendarService
     @EnvironmentObject private var reminders: RemindersStore
     @EnvironmentObject private var weather: WeatherService
-    @State private var refresh = 0
+    @ViewState private var refresh = 0
 
     var body: some View {
         Form {

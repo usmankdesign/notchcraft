@@ -135,7 +135,7 @@ struct HomeMediaWidget: View {
 struct FocusDialWidget: View {
     @EnvironmentObject private var focus: FocusTimer
     @EnvironmentObject private var settings: SettingsStore
-    @State private var dragStart: Int?
+    @ViewState private var dragStart: Int?
 
     var body: some View {
         HStack(spacing: 14) {
@@ -289,7 +289,7 @@ struct CalendarWeekWidget: View {
 /// Apple Reminders: tick one off, or type a new one and press Return.
 struct RemindersWidget: View {
     @EnvironmentObject private var reminders: RemindersStore
-    @State private var draft = ""
+    @ViewState private var draft = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -342,8 +342,8 @@ struct RemindersWidget: View {
 
 /// Picks where sound plays: speakers, AirPods, a display, AirPlay.
 struct OutputPicker: View {
-    @State private var outputs: [AudioOutputs.Output] = []
-    @State private var current: AudioDeviceID = 0
+    @ViewState private var outputs: [AudioOutputs.Output] = []
+    @ViewState private var current: AudioDeviceID = 0
 
     var body: some View {
         Menu {

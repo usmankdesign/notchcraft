@@ -229,11 +229,11 @@ struct TranslatePanel: View {
 /// On-device translation with Apple's Translation framework: nothing leaves the Mac.
 @available(macOS 15.0, *)
 struct TranslateView: View {
-    @State private var input = ""
-    @State private var output = ""
-    @State private var target = "en"
-    @State private var configuration: TranslationSession.Configuration?
-    @State private var isWorking = false
+    @ViewState private var input = ""
+    @ViewState private var output = ""
+    @ViewState private var target = "en"
+    @ViewState private var configuration: TranslationSession.Configuration?
+    @ViewState private var isWorking = false
 
     static let languages: [(String, String)] = [
         ("en", "English"), ("ur", "Urdu"), ("ar", "Arabic"), ("hi", "Hindi"), ("es", "Spanish"), ("fr", "French"),
@@ -425,7 +425,7 @@ struct WeatherCard: View {
 /// Every Shortcut on the Mac, searchable, with pins for the ones you use most.
 struct ShortcutsPanel: View {
     @EnvironmentObject private var shortcuts: ShortcutsStore
-    @State private var query = ""
+    @ViewState private var query = ""
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
 
@@ -599,10 +599,10 @@ struct TogglesMiniCard: View {
 /// A teleprompter in the notch: your script scrolls right under the camera, so you keep eye contact on calls and recordings.
 struct PrompterPanel: View {
     @EnvironmentObject private var settings: SettingsStore
-    @State private var isRunning = false
-    @State private var offset: CGFloat = 0
-    @State private var editing = false
-    @State private var contentHeight: CGFloat = 0
+    @ViewState private var isRunning = false
+    @ViewState private var offset: CGFloat = 0
+    @ViewState private var editing = false
+    @ViewState private var contentHeight: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 12) {
