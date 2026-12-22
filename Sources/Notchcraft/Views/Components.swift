@@ -144,16 +144,13 @@ struct NotchShape: Shape {
         let top = min(topRadius, rect.width / 4)
         let bottom = min(bottomRadius, rect.height / 2, (rect.width - top * 2) / 2)
         var path = Path()
-        // The outer edges where the notch meets the top of the screen use Apple's continuous curve,
-        // like the display corners and the hardware notch: the bend eases in from the screen edge
-        // instead of a constant-radius arc, so the notch reads as part of the screen.
-        let drop = min(top * 1.3, rect.height / 2)
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addCurve(to: CGPoint(x: rect.minX + top, y: rect.minY + drop),
-                      control1: CGPoint(x: rect.minX + top * 0.62, y: rect.minY),
-                      control2: CGPoint(x: rect.minX + top, y: rect.minY + drop * 0.42))
+        // A true circular arc, like the display's own corners.
+        path.addArc(tangent1End: CGPoint(x: rect.minX + top, y: rect.minY),
+                    tangent2End: CGPoint(x: rect.minX + top, y: rect.minY + top),
+                    radius: top)
         // Continuous corners: the curve starts further along each edge and eases in, like Apple's squircles.
-        let reach = min(bottom * 1.28, (rect.width - top * 2) / 2, rect.height - drop)
+        let reach = min(bottom * 1.28, (rect.width - top * 2) / 2, rect.height)
         let handle = reach * 0.62
         path.addLine(to: CGPoint(x: rect.minX + top, y: rect.maxY - reach))
         path.addCurve(to: CGPoint(x: rect.minX + top + reach, y: rect.maxY),
@@ -163,10 +160,10 @@ struct NotchShape: Shape {
         path.addCurve(to: CGPoint(x: rect.maxX - top, y: rect.maxY - reach),
                       control1: CGPoint(x: rect.maxX - top - reach + handle, y: rect.maxY),
                       control2: CGPoint(x: rect.maxX - top, y: rect.maxY - reach + handle))
-        path.addLine(to: CGPoint(x: rect.maxX - top, y: rect.minY + drop))
-        path.addCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
-                      control1: CGPoint(x: rect.maxX - top, y: rect.minY + drop * 0.42),
-                      control2: CGPoint(x: rect.maxX - top * 0.62, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - top, y: rect.minY + top))
+        path.addArc(tangent1End: CGPoint(x: rect.maxX - top, y: rect.minY),
+                    tangent2End: CGPoint(x: rect.maxX, y: rect.minY),
+                    radius: top)
         path.closeSubpath()
         return path
     }
