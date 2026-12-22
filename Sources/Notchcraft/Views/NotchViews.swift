@@ -22,6 +22,9 @@ struct NotchContainerView: View {
             .environmentObject(services.notices)
             .environmentObject(services.events)
             .environmentObject(services.activities)
+            .environmentObject(services.stats)
+            .environmentObject(services.weather)
+            .environmentObject(services.toggles)
     }
 }
 
@@ -466,6 +469,9 @@ struct ExpandedNotchView: View {
         case .mirror: MirrorPanel()
         case .launch: LaunchPanel()
         case .clipboard: ClipboardPanel()
+        case .system: SystemPanel()
+        case .toggles: TogglesPanel()
+        case .translate: TranslatePanel()
         }
     }
 }

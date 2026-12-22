@@ -3,7 +3,7 @@ import Foundation
 import ServiceManagement
 
 enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
-    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard
+    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate
 
     var id: String { rawValue }
 
@@ -19,6 +19,9 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .mirror: "Mirror"
         case .launch: "Launcher"
         case .clipboard: "Clipboard"
+        case .system: "System"
+        case .toggles: "Quick Toggles"
+        case .translate: "Translate"
         }
     }
 
@@ -34,10 +37,15 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .mirror: "camera.fill"
         case .launch: "square.stack.3d.up.fill"
         case .clipboard: "doc.on.clipboard.fill"
+        case .system: "gauge.with.dots.needle.67percent"
+        case .toggles: "switch.2"
+        case .translate: "translate"
         }
     }
 
-    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .agent, .timers, .notes, .mirror, .launch, .clipboard]
+    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .toggles, .system, .translate, .agent, .timers, .notes, .mirror, .launch, .clipboard]
+    /// Tabs added after the first release, shown once to people who already set up their tab order.
+    static let addedLater: [NotchTab] = [.toggles, .system, .translate]
 }
 
 enum NotchStyle: String, CaseIterable, Identifiable, Codable {
@@ -266,7 +274,16 @@ final class SettingsStore: ObservableObject {
         swipeBetweenTabs = d.bool(forKey: Key.swipeTabs)
 
         let storedTabs = (d.stringArray(forKey: Key.tabs) ?? []).compactMap(NotchTab.init(rawValue:))
-        tabs = storedTabs.isEmpty ? NotchTab.defaultOrder : storedTabs
+        var chosenTabs = storedTabs.isEmpty ? NotchTab.defaultOrder : storedTabs
+        if !d.bool(forKey: "addedTabs.v1") {
+            for tab in NotchTab.addedLater where !chosenTabs.contains(tab) {
+                let index = min(chosenTabs.firstIndex(of: .shelf).map { $0 + 1 } ?? chosenTabs.count, chosenTabs.count)
+                chosenTabs.insert(tab, at: index)
+            }
+            d.set(true, forKey: "addedTabs.v1")
+            d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
+        }
+        tabs = chosenTabs
 
         contextModesEnabled = d.bool(forKey: Key.contextModes)
         if let data = d.data(forKey: Key.contextRules),

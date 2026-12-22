@@ -14,7 +14,17 @@ struct HomePanel: View {
     @EnvironmentObject private var notes: NotesStore
     @EnvironmentObject private var agents: AgentServer
 
+    @EnvironmentObject private var activities: ActivityCenter
+
     var body: some View {
+        VStack(spacing: 8) {
+            LiveNowStrip()
+            cards
+        }
+        .animation(.spring(duration: 0.4, bounce: 0.2), value: activities.activities.map(\.id))
+    }
+
+    private var cards: some View {
         HStack(spacing: 10) {
             Card {
                 if let track = media.nowPlaying {
@@ -60,6 +70,8 @@ struct HomePanel: View {
                     widgetEmpty(symbol: "calendar", title: "Nothing coming up", action: nil) {}
                 }
             }
+
+            WeatherCard()
 
             Card {
                 VStack(alignment: .leading, spacing: 6) {

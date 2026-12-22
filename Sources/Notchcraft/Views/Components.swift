@@ -72,12 +72,13 @@ struct Card<Content: View>: View {
 /// A thin level meter, used for volume and brightness.
 struct LevelBar: View {
     let level: Double
+    var tint: Color = .white
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.white.opacity(0.22))
-                Capsule().fill(Color.white).frame(width: max(3, proxy.size.width * level))
+                Capsule().fill(tint).frame(width: max(3, proxy.size.width * level))
             }
         }
         .animation(.spring(duration: 0.25, bounce: 0.1), value: level)

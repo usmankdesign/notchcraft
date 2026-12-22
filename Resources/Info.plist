@@ -42,6 +42,10 @@
     <string>Notchcraft shows a short notice when a keyboard, mouse, trackpad or controller connects or disconnects.</string>
     <key>NSDownloadsFolderUsageDescription</key>
     <string>Notchcraft shows download progress and finished downloads in the notch.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>Notchcraft shows the weather where you are. Your location is only used to look up the forecast.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>Notchcraft shows the weather where you are. Your location is only used to look up the forecast.</string>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>

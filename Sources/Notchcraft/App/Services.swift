@@ -18,6 +18,9 @@ final class Services {
     let notices: NoticeCenter
     let events: SystemEvents
     let activities: ActivityCenter
+    let stats = SystemStats()
+    let weather = WeatherService()
+    let toggles = QuickToggles()
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -72,6 +75,9 @@ final class Services {
         }
         activities.onNotice = { title, detail, symbol, tint, style, image in
             notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, seconds: style == .banner ? 4 : 1.6)
+        }
+        toggles.onNotice = { title, detail, symbol in
+            notices.show(title, detail: detail, symbol: symbol, tint: .accent, seconds: 2)
         }
         let activities = self.activities
         agents.onActivity = { [weak self] fields in
