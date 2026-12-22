@@ -178,14 +178,23 @@ final class ActivityCenter: ObservableObject {
     }
 
     /// Apps that are using the microphone, from Core Audio's per-process list (macOS 14.2 and later).
+    /// Only real apps count, and only after three seconds of steady use, so system sounds,
+    /// screenshots, dictation and Siri never look like a call.
     private func pollCalls() {
-        let users = Self.microphoneApps().filter { $0 != Bundle.main.bundleIdentifier && !Self.ignoredAudioClients.contains($0) }
+        let now = Date()
+        let users = Self.microphoneApps().filter { bundle in
+            bundle != Bundle.main.bundleIdentifier && Self.isCallCandidate(bundle)
+        }
         let current = Set(users)
-        for bundle in current where callStarts[bundle] == nil { callStarts[bundle] = Date() }
+        for bundle in current where callStarts[bundle] == nil { callStarts[bundle] = now }
         for bundle in callStarts.keys where !current.contains(bundle) { callStarts.removeValue(forKey: bundle) }
 
-        activities.removeAll { $0.source == .call && !current.contains(String($0.id.dropFirst(5))) }
-        for bundle in users {
+        let steady = users.filter { bundle in
+            guard let started = callStarts[bundle] else { return false }
+            return now.timeIntervalSince(started) >= 3
+        }
+        activities.removeAll { $0.source == .call && !steady.contains(String($0.id.dropFirst(5))) }
+        for bundle in steady {
             let known = Self.callApps[bundle]
             let isBrowser = Self.browsers.contains(bundle)
             upsert(AppActivity(
@@ -200,6 +209,15 @@ final class ActivityCenter: ObservableObject {
                 priority: known != nil || isBrowser ? 90 : 40
             ))
         }
+    }
+
+    /// A process that opens the microphone counts only if it's an app the person can see:
+    /// a known call app, a browser, or an installed app that isn't part of macOS.
+    static func isCallCandidate(_ bundle: String) -> Bool {
+        if callApps[bundle] != nil || browsers.contains(bundle) { return true }
+        if ignoredAudioClients.contains(bundle) || bundle.hasPrefix("com.apple.") { return false }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return false }
+        return url.pathExtension == "app" && !url.path.hasPrefix("/System/")
     }
 
     /// In-progress downloads in the Downloads folder: Safari, Chrome, Edge, Arc, Brave, Firefox and others.

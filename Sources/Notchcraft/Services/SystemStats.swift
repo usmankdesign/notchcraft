@@ -183,15 +183,38 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     }
 
     func refreshIfNeeded() {
-        guard Date().timeIntervalSince(lastFetch) > 1800 || current == nil else { return }
+        guard Date().timeIntervalSince(lastFetch) > 1800 || current == nil, !fetching else { return }
+        fetching = true
         switch manager.authorizationStatus {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
         case .denied, .restricted:
-            needsPermission = true
+            break
         default:
             manager.requestLocation()
         }
+        // If Location Services doesn't answer quickly, or is off, use the approximate city
+        // of the network connection instead, so the widget never sits on "Getting weather…".
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard let self, self.current == nil || Date().timeIntervalSince(self.lastFetch) > 1800 else {
+                self?.fetching = false
+                return
+            }
+            await self.fetchApproximate()
+            self.fetching = false
+        }
+    }
+
+    private var fetching = false
+
+    private func fetchApproximate() async {
+        guard let url = URL(string: "https://ipapi.co/json/"),
+              let (data, _) = try? await URLSession.shared.data(from: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let lat = json["latitude"] as? Double, let lon = json["longitude"] as? Double
+        else { return }
+        await fetch(CLLocation(latitude: lat, longitude: lon), knownPlace: json["city"] as? String)
     }
 
     func requestPermission() {
@@ -205,7 +228,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let status = manager.authorizationStatus
         Task { @MainActor in
-            self.needsPermission = status == .denied || status == .restricted
+            self.needsPermission = false
             if status == .authorizedAlways { self.manager.requestLocation() }
         }
     }
@@ -217,7 +240,7 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 
-    private func fetch(_ location: CLLocation) async {
+    private func fetch(_ location: CLLocation, knownPlace: String? = nil) async {
         lastFetch = Date()
         let lat = location.coordinate.latitude, lon = location.coordinate.longitude
         guard let url = URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(lat)&longitude=\(lon)&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code&forecast_hours=6&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto") else { return }
@@ -226,7 +249,8 @@ final class WeatherService: NSObject, ObservableObject, CLLocationManagerDelegat
               let now = json["current"] as? [String: Any],
               let daily = json["daily"] as? [String: Any]
         else { return }
-        let place = (try? await CLGeocoder().reverseGeocodeLocation(location).first?.locality) ?? ""
+        var place = knownPlace ?? ""
+        if place.isEmpty { place = (try? await CLGeocoder().reverseGeocodeLocation(location).first?.locality) ?? "" }
         var hours: [Hour] = []
         if let hourly = json["hourly"] as? [String: Any],
            let times = hourly["time"] as? [String],

@@ -25,18 +25,26 @@ struct HomePanel: View {
         .animation(.spring(duration: 0.4, bounce: 0.2), value: activities.activities.map(\.id))
     }
 
+    /// Widgets get fixed widths in proportion to their weight. Ones that would fall below
+    /// their minimum are left off instead of being squeezed until their text wraps.
     private var cards: some View {
-        HStack(spacing: 14) {
-            ForEach(Array(settings.homeWidgets.enumerated()), id: \.element) { index, item in
-                if index > 0 { WidgetDivider() }
-                widget(item)
-                    .frame(maxWidth: item.preferredWidth ?? .infinity)
-            }
-            if settings.homeWidgets.isEmpty {
-                widgetEmpty(symbol: "square.grid.2x2", title: "Pick your widgets in Settings › Widgets", action: "Choose") {
-                    NotificationCenter.default.post(name: .notchcraftOpenSettings, object: nil)
+        GeometryReader { proxy in
+            let layout = HomeWidget.layout(settings.homeWidgets, width: proxy.size.width)
+            HStack(spacing: 0) {
+                ForEach(Array(layout.enumerated()), id: \.element.widget) { index, slot in
+                    if index > 0 { WidgetDivider().padding(.horizontal, HomeWidget.gap / 2 - 0.5) }
+                    widget(slot.widget)
+                        .frame(width: slot.width)
+                        .clipped()
+                }
+                if settings.homeWidgets.isEmpty {
+                    widgetEmpty(symbol: "square.grid.2x2", title: "Pick your widgets in Settings › Widgets", action: "Choose") {
+                        NotificationCenter.default.post(name: .notchcraftOpenSettings, object: nil)
+                        NotificationCenter.default.post(name: .notchcraftShowPane, object: SettingsPane.panels.rawValue)
+                    }
                 }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
         }
     }
 

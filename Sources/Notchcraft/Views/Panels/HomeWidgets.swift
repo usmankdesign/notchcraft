@@ -3,16 +3,57 @@ import CoreAudio
 import SwiftUI
 
 extension HomeWidget {
-    /// Fixed widths for the narrow widgets; the rest share what's left.
-    var preferredWidth: CGFloat? {
+    static let gap: CGFloat = 24
+
+    /// The narrowest a widget can be before its text has to wrap.
+    var minWidth: CGFloat {
         switch self {
+        case .media: 250
+        case .calendar: 240
+        case .weather: 170
         case .focus: 200
-        case .glance: 120
         case .reminders: 190
-        case .system: 150
+        case .glance: 130
+        case .system: 160
+        case .shortcuts: 170
         case .toggles: 150
-        default: nil
         }
+    }
+
+    /// How much of the spare width a widget takes.
+    var weight: CGFloat {
+        switch self {
+        case .media: 1.5
+        case .calendar: 1.4
+        case .weather: 1.0
+        case .focus: 1.1
+        case .reminders: 1.1
+        case .glance: 0.7
+        case .system: 0.9
+        case .shortcuts: 1.0
+        case .toggles: 0.9
+        }
+    }
+
+    struct Slot: Equatable {
+        let widget: HomeWidget
+        let width: CGFloat
+    }
+
+    /// Fits widgets into a width: keeps them in order while their minimums fit, then shares the rest by weight.
+    static func layout(_ widgets: [HomeWidget], width: CGFloat) -> [Slot] {
+        var chosen: [HomeWidget] = []
+        var used: CGFloat = 0
+        for widget in widgets {
+            let extra = (chosen.isEmpty ? 0 : gap) + widget.minWidth
+            if used + extra > width { break }
+            chosen.append(widget)
+            used += extra
+        }
+        guard !chosen.isEmpty else { return [] }
+        let spare = max(0, width - used)
+        let totalWeight = chosen.reduce(0) { $0 + $1.weight }
+        return chosen.map { Slot(widget: $0, width: floor($0.minWidth + spare * $0.weight / totalWeight)) }
     }
 }
 
@@ -156,9 +197,12 @@ struct FocusDialWidget: View {
     }
 
     private func chip(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .font(.system(size: 11, weight: .semibold, design: .rounded))
-            .buttonStyle(PillButtonStyle())
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .fixedSize()
+        }
+        .buttonStyle(PillButtonStyle())
     }
 }
 
