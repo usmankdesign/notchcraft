@@ -346,6 +346,23 @@ struct NotchPane: View {
                 Text("On a MacBook Pro with Apple's own Dynamic Island, macOS shows calls, music and timers itself. Turn this on and Notchcraft stops drawing a second island: it keeps the panels, shelf, widgets and agent requests for when you hover or click.")
             }
             Section {
+                Toggle(isOn: $settings.lockScreenWidgets) { IconRow(title: "Show widgets on the Lock Screen", symbol: "lock.rectangle.stack.fill", tint: .indigo) }
+                Picker("Place them", selection: $settings.lockScreenWidgetsAtTop) {
+                    Text("Above your picture").tag(false)
+                    Text("Under the clock").tag(true)
+                }
+                .disabled(!settings.lockScreenWidgets)
+                HStack {
+                    Text("See where they go").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Preview for 6 seconds") { NotificationCenter.default.post(name: .notchcraftPreviewLockScreen, object: nil) }
+                }
+            } header: {
+                Text("Lock Screen")
+            } footer: {
+                Text("What's playing with its controls, battery, weather and your next event, while your Mac is locked. macOS has no public way to do this, so like Atoll and NotchNook it uses a private window-server feature; if a macOS update changes it, the widgets just won't appear.")
+            }
+            Section {
                 adjustRow("Width", value: $settings.notchWidthAdjust, range: -40...40)
                 adjustRow("Height", value: $settings.notchHeightAdjust, range: -12...12)
                 Button("Reset to Detected Size") {

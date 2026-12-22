@@ -12,6 +12,7 @@ final class AppCoordinator {
     private let mouse = MouseTracker()
     private var statusItem: NSStatusItem?
     private lazy var settingsWindow = SettingsWindowController(services: services)
+    private lazy var lockScreen = LockScreenController(services: services)
     private var hotKey: EventHotKeyRef?
     private var observers: [NSObjectProtocol] = []
     private var cancellables = Set<AnyCancellable>()
@@ -33,6 +34,10 @@ final class AppCoordinator {
         registerTabShortcuts()
         registerExtraShortcuts()
         WindowManager.trackFrontmostApp()
+        lockScreen.start()
+        observers.append(NotificationCenter.default.addObserver(forName: .notchcraftPreviewLockScreen, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lockScreen.preview() }
+        })
 
         observers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -214,6 +219,7 @@ final class AppCoordinator {
 extension Notification.Name {
     static let notchcraftOpenSettings = Notification.Name("app.notchcraft.openSettings")
     static let notchcraftShowPane = Notification.Name("app.notchcraft.showPane")
+    static let notchcraftPreviewLockScreen = Notification.Name("app.notchcraft.previewLockScreen")
 }
 
 /// An NSMenuItem that runs a closure, so menus don't need an Objective-C target.

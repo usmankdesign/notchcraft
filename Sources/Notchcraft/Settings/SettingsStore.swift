@@ -198,6 +198,8 @@ final class SettingsStore: ObservableObject {
         static let appNotifications = "appNotifications"
         static let mutedNotificationApps = "mutedNotificationApps"
         static let profiles = "profiles"
+        static let lockScreenWidgets = "lockScreenWidgets"
+        static let lockScreenWidgetsAtTop = "lockScreenWidgetsAtTop"
         static let lyricsEnabled = "lyricsEnabled"
         static let waveUsesArtworkColor = "waveUsesArtworkColor"
         static let liveAudioLevels = "liveAudioLevels"
@@ -303,6 +305,8 @@ final class SettingsStore: ObservableObject {
     @Published var appNotifications: Bool { didSet { defaults.set(appNotifications, forKey: Key.appNotifications) } }
     @Published var mutedNotificationApps: [String] { didSet { defaults.set(mutedNotificationApps, forKey: Key.mutedNotificationApps) } }
     @Published var profiles: [NotchProfile] { didSet { defaults.set(try? JSONEncoder().encode(profiles), forKey: Key.profiles) } }
+    @Published var lockScreenWidgets: Bool { didSet { defaults.set(lockScreenWidgets, forKey: Key.lockScreenWidgets) } }
+    @Published var lockScreenWidgetsAtTop: Bool { didSet { defaults.set(lockScreenWidgetsAtTop, forKey: Key.lockScreenWidgetsAtTop) } }
     @Published var activeProfile: String? { didSet { defaults.set(activeProfile, forKey: "activeProfile") } }
     @Published var lyricsEnabled: Bool { didSet { defaults.set(lyricsEnabled, forKey: Key.lyricsEnabled) } }
     @Published var waveUsesArtworkColor: Bool { didSet { defaults.set(waveUsesArtworkColor, forKey: Key.waveUsesArtworkColor) } }
@@ -392,6 +396,8 @@ final class SettingsStore: ObservableObject {
             Key.prompterSpeed: 1.0,
             Key.prompterSize: 20,
             Key.appNotifications: true,
+            Key.lockScreenWidgets: false,
+            Key.lockScreenWidgetsAtTop: false,
             Key.lyricsEnabled: true,
             Key.waveUsesArtworkColor: false,
             Key.liveAudioLevels: true,
@@ -515,6 +521,8 @@ final class SettingsStore: ObservableObject {
         mutedNotificationApps = d.stringArray(forKey: Key.mutedNotificationApps) ?? []
         profiles = d.data(forKey: Key.profiles).flatMap { try? JSONDecoder().decode([NotchProfile].self, from: $0) } ?? []
         activeProfile = d.string(forKey: "activeProfile")
+        lockScreenWidgets = d.bool(forKey: Key.lockScreenWidgets)
+        lockScreenWidgetsAtTop = d.bool(forKey: Key.lockScreenWidgetsAtTop)
         lyricsEnabled = d.bool(forKey: Key.lyricsEnabled)
         waveUsesArtworkColor = d.bool(forKey: Key.waveUsesArtworkColor)
         liveAudioLevels = d.bool(forKey: Key.liveAudioLevels)

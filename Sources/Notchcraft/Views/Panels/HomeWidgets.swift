@@ -11,7 +11,7 @@ extension HomeWidget {
         case .media: 250
         case .calendar: 240
         case .weather: 170
-        case .focus: 200
+        case .focus: 240
         case .reminders: 190
         case .glance: 130
         case .system: 160
@@ -142,55 +142,107 @@ struct FocusDialWidget: View {
     @EnvironmentObject private var settings: SettingsStore
     @ViewState private var dragStart: Int?
 
-    var body: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                Circle().stroke(Color.white.opacity(0.1), lineWidth: 6)
-                Circle()
-                    .trim(from: 0, to: focus.isActive ? focus.progress : 0)
-                    .stroke(tint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .animation(.easeInOut(duration: 0.4), value: focus.progress)
-                Button { focus.toggle() } label: {
-                    Image(systemName: focus.isRunning ? "pause.fill" : "play.fill")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(tint)
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: 52, height: 52)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel(focus.isRunning ? "Pause" : "Start")
-            }
-            .frame(width: 72, height: 72)
+    private static let presets = [15, 25, 45, 60]
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(focus.phase.title.uppercased())
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
-                    .foregroundStyle(tint)
-                Text(formatClock(focus.remaining))
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(countsDown: true))
-                    .gesture(minutesDrag)
-                    .help("Drag up or down to change the length")
+    var body: some View {
+        HStack(spacing: 16) {
+            dial
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
-                    chip("–5") { change(-5) }
-                    chip("+5") { change(5) }
-                    if focus.isActive {
-                        chip("Reset") { focus.reset() }
+                    Text(focus.phase.title.uppercased())
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(tint)
+                    sessionDots
+                }
+                if focus.isActive {
+                    HStack(spacing: 8) {
+                        control("arrow.counterclockwise", "Reset") { focus.reset() }
+                        control(focus.isRunning ? "pause.fill" : "play.fill", focus.isRunning ? "Pause" : "Resume", big: true) { focus.toggle() }
+                        control("forward.end.fill", "Skip") { focus.skip() }
                     }
+                } else {
+                    HStack(spacing: 5) {
+                        ForEach(Self.presets, id: \.self) { minutes in
+                            Button { settings.focusMinutes = minutes } label: {
+                                Text("\(minutes)")
+                                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(settings.focusMinutes == minutes ? Color.black : Color.white)
+                                    .frame(width: 30, height: 22)
+                                    .background(Capsule().fill(settings.focusMinutes == minutes ? tint : Theme.surfaceStrong))
+                            }
+                            .buttonStyle(PressableStyle())
+                        }
+                    }
+                    Button { focus.toggle() } label: {
+                        Label("Start", systemImage: "play.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.black)
+                            .padding(.horizontal, 14)
+                            .frame(height: 26)
+                            .background(Capsule().fill(tint))
+                    }
+                    .buttonStyle(PressableStyle())
                 }
             }
         }
         .frame(maxHeight: .infinity)
     }
 
+    /// Apple Clock's timer: the ring empties as time runs out, the time sits inside it, and dragging
+    /// up or down on it sets the length a minute at a time.
+    private var dial: some View {
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.1), lineWidth: 5)
+            Circle()
+                .trim(from: 0, to: focus.isActive ? 1 - focus.progress : 1)
+                .stroke(tint.opacity(focus.isActive ? 1 : 0.35), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.easeInOut(duration: 0.4), value: focus.progress)
+            VStack(spacing: 0) {
+                Text(formatClock(focus.isActive ? focus.remaining : TimeInterval(settings.focusMinutes * 60)))
+                    .font(.system(size: 19, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                Text(focus.isPaused ? "Paused" : focus.isRunning ? "left" : "min")
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(Theme.tertiary)
+            }
+        }
+        .frame(width: 82, height: 82)
+        .contentShape(Circle())
+        .gesture(minutesDrag)
+        .onTapGesture { focus.toggle() }
+        .help("Click to start or pause. Drag up or down to change the length.")
+    }
+
+    private var sessionDots: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<4, id: \.self) { index in
+                Circle()
+                    .fill(index < focus.sessionsToday % 4 || (focus.sessionsToday > 0 && focus.sessionsToday % 4 == 0) ? tint : Color.white.opacity(0.18))
+                    .frame(width: 5, height: 5)
+            }
+        }
+        .help("\(focus.sessionsToday) focus sessions today")
+    }
+
+    private func control(_ symbol: String, _ label: String, big: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: big ? 14 : 11, weight: .bold))
+                .foregroundStyle(big ? Color.black : Color.white)
+                .frame(width: big ? 34 : 28, height: big ? 34 : 28)
+                .background(Circle().fill(big ? tint : Theme.surfaceStrong))
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel(label)
+    }
+
     private var tint: Color { focus.phase == .focus ? Theme.mint : Theme.blue }
 
-    /// Dragging the time sets the session length in one-minute steps, like turning a dial.
     private var minutesDrag: some Gesture {
-        DragGesture(minimumDistance: 2)
+        DragGesture(minimumDistance: 3)
             .onChanged { value in
                 guard !focus.isActive else { return }
                 let base = dragStart ?? settings.focusMinutes
@@ -202,23 +254,6 @@ struct FocusDialWidget: View {
                 }
             }
             .onEnded { _ in dragStart = nil }
-    }
-
-    private func change(_ minutes: Int) {
-        if focus.isActive {
-            focus.adjust(byMinutes: minutes)
-        } else {
-            settings.focusMinutes = min(120, max(1, settings.focusMinutes + minutes))
-        }
-    }
-
-    private func chip(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .fixedSize()
-        }
-        .buttonStyle(PillButtonStyle())
     }
 }
 

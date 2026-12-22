@@ -288,8 +288,15 @@ struct ClosedNotchView: View {
         case .agent:
             Image(systemName: "terminal.fill").foregroundStyle(Theme.mint).symbolEffect(.pulse)
         case .focus:
-            Image(systemName: focus.phase == .focus ? "brain.head.profile" : "cup.and.saucer.fill")
-                .foregroundStyle(Theme.mint)
+            // Like iPhone's timer Live Activity: a ring that empties, with the phase inside.
+            ZStack {
+                ProgressRing(progress: 1 - focus.progress, tint: focus.phase == .focus ? Theme.mint : Theme.blue, lineWidth: 2.2)
+                Image(systemName: focus.phase == .focus ? "brain.head.profile" : "cup.and.saucer.fill")
+                    .font(.system(size: 7, weight: .bold))
+                    .foregroundStyle(focus.phase == .focus ? Theme.mint : Theme.blue)
+            }
+            .frame(width: 17, height: 17)
+            .opacity(focus.isRunning ? 1 : 0.55)
         case .timer:
             Image(systemName: "timer").foregroundStyle(Theme.accent)
         case .meeting:
@@ -334,6 +341,8 @@ struct ClosedNotchView: View {
         case .focus:
             Text(formatClock(focus.remaining))
                 .monospacedDigit()
+                .foregroundStyle(focus.phase == .focus ? Theme.mint : Theme.blue)
+                .opacity(focus.isRunning ? 1 : 0.55)
                 .contentTransition(.numericText(countsDown: true))
         case .timer:
             if let next = timers.nextToFinish {
