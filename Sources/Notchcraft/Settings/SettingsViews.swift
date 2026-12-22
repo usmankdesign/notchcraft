@@ -368,7 +368,6 @@ struct ActivitiesPane: View {
                 Text("Calls show for Zoom, Teams, FaceTime, Slack, Discord, WhatsApp, Meet in any browser and every other app using the microphone, with a running clock. Apps, scripts and Shortcuts can post their own activity: open notchcraft://activity?id=build&title=Building&progress=40, or send the same fields as JSON to the local API's /v1/activity.")
             }
             Section("While the notch is open") {
-                Toggle(isOn: $settings.hideMenuBarWhileOpen) { IconRow(title: "Fold away menu bar icons", symbol: "menubar.rectangle", tint: .gray) }
                 Toggle(isOn: $settings.artworkGlow) { IconRow(title: "Glow in the album art's colour", symbol: "sparkles", tint: .purple) }
             }
         }

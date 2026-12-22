@@ -83,7 +83,6 @@ final class NotchController {
 
     private let services: Services
     private let panel: NotchPanel
-    private let cover: MenuBarCoverPanel
     private var openTask: Task<Void, Never>?
     private var closeTask: Task<Void, Never>?
     private var scrollMonitor: Any?
@@ -96,8 +95,6 @@ final class NotchController {
         let geometry = NotchGeometry(screen: screen)
         vm = NotchViewModel(geometry: geometry, services: services)
         panel = NotchPanel(frame: geometry.rectOnScreen(size: geometry.windowSize))
-        let coverFrame = MenuBarCoverPanel.frame(for: screen, fallbackHeight: geometry.closedSize.height)
-        cover = MenuBarCoverPanel(frame: coverFrame)
 
         let host = FirstClickHostingView(rootView: NotchContainerView(services: services, vm: vm))
         host.sizingOptions = []
@@ -106,13 +103,6 @@ final class NotchController {
         panel.contentView = host
         panel.pin(to: geometry.rectOnScreen(size: geometry.windowSize))
 
-        let coverHost = NSHostingView(rootView: MenuBarCoverView(vm: vm, settings: services.settings))
-        coverHost.sizingOptions = []
-        coverHost.frame = CGRect(origin: .zero, size: coverFrame.size)
-        coverHost.autoresizingMask = [.width, .height]
-        cover.contentView = coverHost
-        cover.setFrame(coverFrame, display: true)
-        cover.orderFrontRegardless()
         panel.orderFrontRegardless()
 
         vm.openHandler = { [weak self] tab in self?.open(tab: tab) }
@@ -162,8 +152,7 @@ final class NotchController {
         closeTask?.cancel()
         panel.orderOut(nil)
         panel.close()
-        cover.orderOut(nil)
-        cover.close()
+
     }
 
     // MARK: Pointer
