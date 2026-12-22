@@ -145,8 +145,10 @@ struct NotchShape: Shape {
         let bottom = min(bottomRadius, rect.height / 2, (rect.width - top * 2) / 2)
         var path = Path()
         path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addQuadCurve(to: CGPoint(x: rect.minX + top, y: rect.minY + top),
-                          control: CGPoint(x: rect.minX + top, y: rect.minY))
+        // A true circular arc, like the display's own corners.
+        path.addArc(tangent1End: CGPoint(x: rect.minX + top, y: rect.minY),
+                    tangent2End: CGPoint(x: rect.minX + top, y: rect.minY + top),
+                    radius: top)
         // Continuous corners: the curve starts further along each edge and eases in, like Apple's squircles.
         let reach = min(bottom * 1.28, (rect.width - top * 2) / 2, rect.height)
         let handle = reach * 0.62
@@ -159,8 +161,9 @@ struct NotchShape: Shape {
                       control1: CGPoint(x: rect.maxX - top - reach + handle, y: rect.maxY),
                       control2: CGPoint(x: rect.maxX - top, y: rect.maxY - reach + handle))
         path.addLine(to: CGPoint(x: rect.maxX - top, y: rect.minY + top))
-        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY),
-                          control: CGPoint(x: rect.maxX - top, y: rect.minY))
+        path.addArc(tangent1End: CGPoint(x: rect.maxX - top, y: rect.minY),
+                    tangent2End: CGPoint(x: rect.maxX, y: rect.minY),
+                    radius: top)
         path.closeSubpath()
         return path
     }

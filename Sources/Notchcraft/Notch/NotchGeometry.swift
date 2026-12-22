@@ -10,7 +10,9 @@ struct NotchGeometry: Equatable {
     static let openContentWidth: CGFloat = 640
     static let openContentHeight: CGFloat = 214
     static let closedTopRadius: CGFloat = 6
-    static let openTopRadius: CGFloat = 14
+    /// The same radius as the MacBook display's own rounded top corners, so the open notch's
+    /// outer curves read as part of the screen's edge.
+    static let openTopRadius: CGFloat = 10
     static let closedBottomRadius: CGFloat = 10
     static let openBottomRadius: CGFloat = 26
     /// Extra width on each side of the camera when a live activity shows.
