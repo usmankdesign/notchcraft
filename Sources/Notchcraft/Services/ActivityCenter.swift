@@ -54,6 +54,8 @@ final class ActivityCenter: ObservableObject {
     private var callStarts: [String: Date] = [:]
     private var downloadSamples: [String: (bytes: Int64, at: Date)] = [:]
     private var bluetooth: BluetoothWatcher?
+    private var btLastDisconnect: [String: Date] = [:]
+    private var btLastShown: [String: Date] = [:]
     private var screenCount = NSScreen.screens.count
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private let startedAt = Date()
@@ -270,8 +272,21 @@ final class ActivityCenter: ObservableObject {
 
     private func bluetoothChanged(name: String, connected: Bool, kind: BluetoothWatcher.Kind, battery: Int?) {
         guard settings.bluetoothActivity, Date().timeIntervalSince(startedAt) > 3 else { return }
-        // Headphones already get a banner from the audio-output change.
-        if kind == .audio { return }
+        // Headphones already get a banner from the audio-output change. Phones, watches and unnamed
+        // devices reconnect quietly every few minutes for Handoff and the like, so they never get one.
+        if kind == .audio || kind == .phone || kind == .other { return }
+        let lowered = name.lowercased()
+        if name.isEmpty || lowered == "bluetooth device" || lowered.contains("watch") || lowered.contains("iphone") || lowered.contains("ipad") { return }
+        // Only announce a device that was away for at least two minutes, so flaky links stay quiet.
+        let now = Date()
+        if connected {
+            if let left = btLastDisconnect[name], now.timeIntervalSince(left) < 120 { return }
+            if let shown = btLastShown[name], now.timeIntervalSince(shown) < 600 { return }
+            btLastShown[name] = now
+        } else {
+            btLastDisconnect[name] = now
+            return
+        }
         let symbol: String
         switch kind {
         case .keyboard: symbol = "keyboard.fill"
@@ -437,7 +452,7 @@ final class BluetoothWatcher: NSObject {
         if let token = device.register(forDisconnectNotification: self, selector: #selector(disconnected(_:device:))) {
             disconnects.append(token)
         }
-        let name = device.name ?? "Bluetooth device"
+        let name = device.name ?? ""
         let kind = Self.kind(of: device)
         // Battery levels appear a moment after the device connects.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
@@ -448,7 +463,7 @@ final class BluetoothWatcher: NSObject {
     @objc private func disconnected(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         notification.unregister()
         disconnects.removeAll { $0 === notification }
-        onChange?(device.name ?? "Bluetooth device", false, Self.kind(of: device), nil)
+        onChange?(device.name ?? "", false, Self.kind(of: device), nil)
     }
 
     static func kind(of device: IOBluetoothDevice) -> Kind {
