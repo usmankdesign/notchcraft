@@ -161,6 +161,11 @@ final class AppCoordinator {
             if let title = fields["title"] as? String {
                 services.notices.show(title, detail: fields["detail"] as? String, symbol: fields["symbol"] as? String ?? "bell.fill", tint: .accent, style: .banner, seconds: 5)
             }
+        case "snapshot":
+            let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].appendingPathComponent("notchcraft-snapshots")
+            if let controller = controllers.first {
+                Task { await controller.snapshot(to: folder) }
+            }
         case "open":
             let tab = (fields["tab"] as? String).flatMap(NotchTab.init(rawValue:))
             controllers.first?.open(tab: tab, pin: false)

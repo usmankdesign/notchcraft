@@ -253,6 +253,32 @@ final class NotchController {
         }
     }
 
+    /// Saves a picture of the notch as it really draws, closed and on every panel, so the design can be
+    /// checked without looking at the screen. Triggered by notchcraft://snapshot.
+    func snapshot(to folder: URL) async {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func save(_ name: String) {
+            guard let view = panel.contentView else { return }
+            let bounds = view.bounds
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: bounds) else { return }
+            view.cacheDisplay(in: bounds, to: rep)
+            if let data = rep.representation(using: .png, properties: [:]) {
+                try? data.write(to: folder.appendingPathComponent(name + ".png"))
+            }
+        }
+        let wasPinned = vm.isPinned
+        close()
+        try? await Task.sleep(for: .milliseconds(700))
+        save("00-closed")
+        for (index, tab) in services.settings.tabs.enumerated() {
+            open(tab: tab, pin: true)
+            try? await Task.sleep(for: .milliseconds(900))
+            save(String(format: "%02d-%@", index + 1, tab.rawValue))
+        }
+        vm.isPinned = wasPinned
+        close()
+    }
+
     func close() {
         cancelClose()
         openTask?.cancel()
