@@ -3,7 +3,7 @@ import Foundation
 import ServiceManagement
 
 enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
-    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate
+    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts
 
     var id: String { rawValue }
 
@@ -22,6 +22,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .system: "System"
         case .toggles: "Quick Toggles"
         case .translate: "Translate"
+        case .shortcuts: "Shortcuts"
         }
     }
 
@@ -40,12 +41,61 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .system: "gauge.with.dots.needle.67percent"
         case .toggles: "switch.2"
         case .translate: "translate"
+        case .shortcuts: "square.2.layers.3d.fill"
         }
     }
 
-    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .toggles, .system, .translate, .agent, .timers, .notes, .mirror, .launch, .clipboard]
+    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .toggles, .system, .shortcuts, .translate, .agent, .timers, .notes, .mirror, .launch, .clipboard]
     /// Tabs added after the first release, shown once to people who already set up their tab order.
-    static let addedLater: [NotchTab] = [.toggles, .system, .translate]
+    static let addedLater: [NotchTab] = [.toggles, .system, .shortcuts, .translate]
+}
+
+/// The widgets on the Home panel, in the order the person picks in Settings › Widgets.
+enum HomeWidget: String, CaseIterable, Identifiable, Codable, Hashable {
+    case media, calendar, weather, focus, glance, system, shortcuts, toggles
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .media: "Now Playing"
+        case .calendar: "Up Next"
+        case .weather: "Weather"
+        case .focus: "Focus Timer"
+        case .glance: "At a Glance"
+        case .system: "System"
+        case .shortcuts: "Shortcuts"
+        case .toggles: "Quick Toggles"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .media: "Artwork and controls for whatever is playing"
+        case .calendar: "Your next event, with a Join button"
+        case .weather: "Temperature and conditions where you are"
+        case .focus: "Start or pause a focus session"
+        case .glance: "Shelf files, open to-dos and waiting agents"
+        case .system: "CPU, memory and network at a glance"
+        case .shortcuts: "Run your pinned Shortcuts"
+        case .toggles: "Keep Awake, Dark Mode and Mute Mic"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .media: "music.note"
+        case .calendar: "calendar"
+        case .weather: "cloud.sun.fill"
+        case .focus: "brain.head.profile"
+        case .glance: "square.grid.3x1.below.line.grid.1x2"
+        case .system: "gauge.with.dots.needle.67percent"
+        case .shortcuts: "square.2.layers.3d.fill"
+        case .toggles: "switch.2"
+        }
+    }
+
+    static let defaultSet: [HomeWidget] = [.media, .calendar, .weather, .focus, .glance]
 }
 
 enum NotchStyle: String, CaseIterable, Identifiable, Codable {
@@ -87,6 +137,7 @@ final class SettingsStore: ObservableObject {
         static let size = "notchSize"
         static let swipeTabs = "swipeBetweenTabs"
         static let tabs = "tabs.v2"
+        static let homeWidgets = "homeWidgets"
         static let contextModes = "contextModesEnabled"
         static let contextRules = "contextRules"
         static let agentServer = "agentServerEnabled"
@@ -156,6 +207,7 @@ final class SettingsStore: ObservableObject {
     @Published var size: NotchSize { didSet { defaults.set(size.rawValue, forKey: Key.size) } }
     @Published var swipeBetweenTabs: Bool { didSet { defaults.set(swipeBetweenTabs, forKey: Key.swipeTabs) } }
     @Published var tabs: [NotchTab] { didSet { defaults.set(tabs.map(\.rawValue), forKey: Key.tabs) } }
+    @Published var homeWidgets: [HomeWidget] { didSet { defaults.set(homeWidgets.map(\.rawValue), forKey: Key.homeWidgets) } }
     @Published var contextModesEnabled: Bool { didSet { defaults.set(contextModesEnabled, forKey: Key.contextModes) } }
     @Published var contextRules: [ContextRule] {
         didSet { defaults.set(try? JSONEncoder().encode(contextRules), forKey: Key.contextRules) }
@@ -275,15 +327,17 @@ final class SettingsStore: ObservableObject {
 
         let storedTabs = (d.stringArray(forKey: Key.tabs) ?? []).compactMap(NotchTab.init(rawValue:))
         var chosenTabs = storedTabs.isEmpty ? NotchTab.defaultOrder : storedTabs
-        if !d.bool(forKey: "addedTabs.v1") {
+        if !d.bool(forKey: "addedTabs.v2") {
             for tab in NotchTab.addedLater where !chosenTabs.contains(tab) {
                 let index = min(chosenTabs.firstIndex(of: .shelf).map { $0 + 1 } ?? chosenTabs.count, chosenTabs.count)
                 chosenTabs.insert(tab, at: index)
             }
-            d.set(true, forKey: "addedTabs.v1")
+            d.set(true, forKey: "addedTabs.v2")
             d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
         }
         tabs = chosenTabs
+        let storedWidgets = (d.stringArray(forKey: Key.homeWidgets) ?? []).compactMap(HomeWidget.init(rawValue:))
+        homeWidgets = d.object(forKey: Key.homeWidgets) == nil ? HomeWidget.defaultSet : storedWidgets
 
         contextModesEnabled = d.bool(forKey: Key.contextModes)
         if let data = d.data(forKey: Key.contextRules),

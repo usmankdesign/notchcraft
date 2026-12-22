@@ -394,3 +394,174 @@ struct WeatherCard: View {
         .onAppear { weather.refreshIfNeeded() }
     }
 }
+
+// MARK: - Shortcuts
+
+/// Every Shortcut on the Mac, searchable, with pins for the ones you use most.
+struct ShortcutsPanel: View {
+    @EnvironmentObject private var shortcuts: ShortcutsStore
+    @State private var query = ""
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Theme.tertiary)
+                TextField("Search Shortcuts", text: $query).textFieldStyle(.plain).font(.system(size: 13))
+                Spacer()
+                Button("Open Shortcuts") { shortcuts.openShortcutsApp() }.buttonStyle(PillButtonStyle())
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(Capsule().fill(Theme.card))
+
+            if shortcuts.all.isEmpty {
+                EmptyStateView(symbol: "square.2.layers.3d.fill", title: "No Shortcuts yet", message: "Make one in the Shortcuts app and it shows up here, ready to run from the notch.") { EmptyView() }
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 8) {
+                        ForEach(filtered, id: \.self) { name in
+                            ShortcutTile(name: name)
+                        }
+                    }
+                }
+            }
+        }
+        .onAppear { shortcuts.reload(force: true) }
+    }
+
+    private var filtered: [String] {
+        let list = shortcuts.featured
+        guard !query.isEmpty else { return list }
+        return list.filter { $0.localizedCaseInsensitiveContains(query) }
+    }
+}
+
+struct ShortcutTile: View {
+    let name: String
+    var compact = false
+    @EnvironmentObject private var shortcuts: ShortcutsStore
+
+    var body: some View {
+        let isPinned = shortcuts.pinned.contains(name)
+        Button { shortcuts.run(name) } label: {
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(color(for: name).gradient)
+                    if shortcuts.running == name {
+                        ProgressView().controlSize(.mini).tint(.white)
+                    } else {
+                        Image(systemName: "bolt.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 24, height: 24)
+                Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 0)
+                if isPinned && !compact {
+                    Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(Theme.tertiary)
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: compact ? 32 : 40)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+        .contextMenu {
+            Button(isPinned ? "Unpin" : "Pin to Home") { shortcuts.togglePin(name) }
+            Button("Run") { shortcuts.run(name) }
+        }
+        .help("Run \(name)")
+    }
+
+    /// A steady colour per shortcut, so the same one always looks the same.
+    private func color(for name: String) -> Color {
+        let palette: [Color] = [.blue, .purple, .pink, .orange, .teal, .indigo, .green, .red]
+        let sum = name.unicodeScalars.reduce(0) { $0 + Int($1.value) }
+        return palette[sum % palette.count]
+    }
+}
+
+struct ShortcutsCard: View {
+    @EnvironmentObject private var shortcuts: ShortcutsStore
+
+    var body: some View {
+        Card(padding: 8) {
+            VStack(spacing: 6) {
+                if shortcuts.featured.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Image(systemName: "square.2.layers.3d.fill").font(.system(size: 18)).foregroundStyle(Theme.accent)
+                        Text("Your Shortcuts show here").font(.system(size: 12, weight: .semibold))
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ForEach(shortcuts.featured.prefix(4), id: \.self) { ShortcutTile(name: $0, compact: true) }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .onAppear { shortcuts.reload() }
+    }
+}
+
+// MARK: - Small widgets for Home
+
+struct SystemMiniCard: View {
+    @EnvironmentObject private var stats: SystemStats
+
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Label("CPU", systemImage: "cpu").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    Spacer()
+                    Text("\(Int((stats.cpu * 100).rounded()))%").font(.system(size: 15, weight: .bold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(Theme.mint).contentTransition(.numericText())
+                }
+                Sparkline(values: stats.cpuHistory, tint: Theme.mint).frame(maxHeight: .infinity)
+                HStack {
+                    Label("Memory", systemImage: "memorychip").font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                    Spacer()
+                    Text(stats.memoryTotal > 0 ? "\(Int((stats.memoryUsed / stats.memoryTotal * 100).rounded()))%" : "–")
+                        .font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                }
+            }
+        }
+        .onAppear { stats.begin() }
+        .onDisappear { stats.end() }
+    }
+}
+
+struct TogglesMiniCard: View {
+    @EnvironmentObject private var toggles: QuickToggles
+
+    var body: some View {
+        Card(padding: 8) {
+            VStack(spacing: 6) {
+                row("Keep Awake", symbol: "cup.and.saucer.fill", on: toggles.keepAwake, tint: Theme.orange) { toggles.toggleKeepAwake() }
+                row("Dark Mode", symbol: "moon.fill", on: toggles.darkMode, tint: Theme.blue) { toggles.toggleDarkMode() }
+                row("Mute Mic", symbol: "mic.slash.fill", on: toggles.micMuted, tint: Theme.red) { toggles.toggleMic() }
+            }
+        }
+        .onAppear { toggles.refresh() }
+    }
+
+    private func row(_ title: String, symbol: String, on: Bool, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(on ? Color.black : Color.white)
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(on ? tint : Theme.surfaceStrong))
+                Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .animation(.spring(duration: 0.3, bounce: 0.3), value: on)
+    }
+}

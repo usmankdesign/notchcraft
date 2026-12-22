@@ -66,7 +66,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .appearance: "Appearance"
         case .notch: "Notch & Displays"
         case .activities: "Live Activities"
-        case .panels: "Panels"
+        case .panels: "Panels & Widgets"
         case .media: "Now Playing"
         case .shelf: "Shelf & Files"
         case .agents: "Agents"
@@ -383,6 +383,34 @@ struct PanelsPane: View {
     var body: some View {
         Form {
             Section {
+                ForEach(orderedWidgets) { widget in
+                    HStack(spacing: 10) {
+                        Toggle(isOn: widgetBinding(widget)) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Label(widget.title, systemImage: widget.symbol)
+                                Text(widget.detail).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if let index = settings.homeWidgets.firstIndex(of: widget) {
+                            Button { moveWidget(from: index, by: -1) } label: { Image(systemName: "chevron.up") }
+                                .buttonStyle(.borderless)
+                                .disabled(index == 0)
+                                .accessibilityLabel("Move \(widget.title) up")
+                            Button { moveWidget(from: index, by: 1) } label: { Image(systemName: "chevron.down") }
+                                .buttonStyle(.borderless)
+                                .disabled(index == settings.homeWidgets.count - 1)
+                                .accessibilityLabel("Move \(widget.title) down")
+                        }
+                    }
+                }
+            } header: {
+                Text("Home widgets, in order")
+            } footer: {
+                Text("Four or five fit best. Right-click a Shortcut in the notch to pin it to the Shortcuts widget.")
+            }
+
+            Section {
                 ForEach(orderedTabs) { tab in
                     HStack {
                         Toggle(isOn: binding(for: tab)) {
@@ -438,6 +466,26 @@ struct PanelsPane: View {
 
     private var orderedTabs: [NotchTab] {
         settings.tabs + NotchTab.allCases.filter { !settings.tabs.contains($0) }
+    }
+
+    private var orderedWidgets: [HomeWidget] {
+        settings.homeWidgets + HomeWidget.allCases.filter { !settings.homeWidgets.contains($0) }
+    }
+
+    private func widgetBinding(_ widget: HomeWidget) -> Binding<Bool> {
+        Binding(
+            get: { settings.homeWidgets.contains(widget) },
+            set: { on in
+                if on { if !settings.homeWidgets.contains(widget) { settings.homeWidgets.append(widget) } }
+                else { settings.homeWidgets.removeAll { $0 == widget } }
+            }
+        )
+    }
+
+    private func moveWidget(from index: Int, by offset: Int) {
+        let target = index + offset
+        guard settings.homeWidgets.indices.contains(target) else { return }
+        settings.homeWidgets.swapAt(index, target)
     }
 
     private func binding(for tab: NotchTab) -> Binding<Bool> {

@@ -15,6 +15,7 @@ struct HomePanel: View {
     @EnvironmentObject private var agents: AgentServer
 
     @EnvironmentObject private var activities: ActivityCenter
+    @EnvironmentObject private var settings: SettingsStore
 
     var body: some View {
         VStack(spacing: 8) {
@@ -26,6 +27,20 @@ struct HomePanel: View {
 
     private var cards: some View {
         HStack(spacing: 10) {
+            ForEach(settings.homeWidgets) { item in
+                widget(item)
+            }
+            if settings.homeWidgets.isEmpty {
+                widgetEmpty(symbol: "square.grid.2x2", title: "Pick your widgets in Settings › Widgets", action: "Choose") {
+                    NotificationCenter.default.post(name: .notchcraftOpenSettings, object: nil)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func widget(_ item: HomeWidget) -> some View {
+        switch item {
+        case .media:
             Card {
                 if let track = media.nowPlaying {
                     VStack(alignment: .leading, spacing: 8) {
@@ -48,7 +63,7 @@ struct HomePanel: View {
                 }
             }
             .onTapGesture(count: 2) { vm.tab = .media }
-
+        case .calendar:
             Card {
                 if let next = calendar.events.first {
                     VStack(alignment: .leading, spacing: 4) {
@@ -71,8 +86,9 @@ struct HomePanel: View {
                 }
             }
 
+        case .weather:
             WeatherCard()
-
+        case .focus:
             Card {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 10) {
@@ -97,13 +113,19 @@ struct HomePanel: View {
                 }
             }
             .frame(width: 150)
-
+        case .glance:
             VStack(spacing: 8) {
                 statusTile(symbol: "tray.full.fill", value: "\(shelf.items.count)", label: "On shelf") { vm.tab = .shelf }
                 statusTile(symbol: "checklist", value: "\(notes.openTodoCount)", label: "To-dos") { vm.tab = .notes }
                 statusTile(symbol: "terminal.fill", value: "\(agents.queue.count)", label: "Waiting") { vm.tab = .agent }
             }
             .frame(width: 112)
+        case .system:
+            SystemMiniCard()
+        case .shortcuts:
+            ShortcutsCard()
+        case .toggles:
+            TogglesMiniCard()
         }
     }
 

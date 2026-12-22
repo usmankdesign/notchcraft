@@ -21,6 +21,7 @@ final class Services {
     let stats = SystemStats()
     let weather = WeatherService()
     let toggles = QuickToggles()
+    let shortcuts = ShortcutsStore()
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -79,6 +80,10 @@ final class Services {
         toggles.onNotice = { title, detail, symbol in
             notices.show(title, detail: detail, symbol: symbol, tint: .accent, seconds: 2)
         }
+        shortcuts.onNotice = { title, detail, symbol in
+            notices.show(title, detail: detail, symbol: symbol, tint: .mint, seconds: 2.5)
+        }
+        shortcuts.reload()
         let activities = self.activities
         agents.onActivity = { [weak self] fields in
             guard self?.settings.externalActivities ?? false else { return "live activities from other apps are off in Settings" }
