@@ -21,6 +21,7 @@ struct NotchContainerView: View {
             .environmentObject(services.system)
             .environmentObject(services.notices)
             .environmentObject(services.events)
+            .environmentObject(services.activities)
     }
 }
 
@@ -153,6 +154,15 @@ struct MinimalBubble: View {
             Image(systemName: "terminal.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.mint)
         case .meeting:
             Image(systemName: "video.fill").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
+        case .app(let activity):
+            if let progress = activity.progress {
+                ProgressRing(progress: progress, tint: Theme.tint(activity.tint), lineWidth: 2.5)
+                    .frame(width: inner, height: inner)
+            } else if let icon = activity.appIcon {
+                Image(nsImage: icon).resizable().frame(width: inner, height: inner)
+            } else {
+                Image(systemName: activity.symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.tint(activity.tint))
+            }
         default:
             EmptyView()
         }
@@ -185,6 +195,7 @@ struct ClosedNotchView: View {
     @EnvironmentObject private var focus: FocusTimer
     @EnvironmentObject private var timers: QuickTimers
     @EnvironmentObject private var events: SystemEvents
+    @EnvironmentObject private var activities: ActivityCenter
 
     var body: some View {
         let base = vm.baseSize
@@ -254,6 +265,12 @@ struct ClosedNotchView: View {
             Image(systemName: "video.fill").foregroundStyle(Theme.accent)
         case .media:
             ArtworkView(image: media.artwork ?? media.appIcon(), size: 20, radius: 6)
+        case .app(let activity):
+            if let icon = activity.appIcon {
+                Image(nsImage: icon).resizable().frame(width: 20, height: 20)
+            } else {
+                Image(systemName: activity.symbol).foregroundStyle(Theme.tint(activity.tint))
+            }
         }
     }
 
@@ -293,7 +310,9 @@ struct ClosedNotchView: View {
         case .meeting(let minutes):
             Text("\(minutes)m").monospacedDigit().foregroundStyle(Theme.accent)
         case .media:
-            EqualizerView(isPlaying: media.isPlaying)
+            EqualizerView(isPlaying: media.isPlaying, tint: media.artworkTint)
+        case .app(let activity):
+            AppActivityTrailing(activity: activity, now: activities.tick)
         }
     }
 
@@ -321,6 +340,7 @@ struct ClosedNotchView: View {
         case .timer: "Timer running"
         case .meeting(let minutes): "Next event in \(minutes) minutes"
         case .media: "Now playing \(media.nowPlaying?.title ?? "")"
+        case .app(let activity): [activity.title, activity.subtitle].compactMap { $0 }.joined(separator: ", ")
         }
     }
 }
@@ -514,5 +534,39 @@ struct BatteryGlyph: View {
         if battery.isCharging || battery.isPluggedIn { return Theme.mint }
         if battery.level <= 20 { return Theme.red }
         return .white
+    }
+}
+
+
+/// The right-hand side of another app's live activity: a call clock, a countdown, a progress ring or a label.
+struct AppActivityTrailing: View {
+    let activity: AppActivity
+    let now: Date
+
+    var body: some View {
+        if let started = activity.startedAt {
+            HStack(spacing: 4) {
+                Image(systemName: activity.symbol)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Theme.tint(activity.tint))
+                Text(formatClock(max(0, now.timeIntervalSince(started))))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.tint(activity.tint))
+                    .contentTransition(.numericText())
+            }
+        } else if let ends = activity.endsAt {
+            Text(formatClock(max(0, ends.timeIntervalSince(now))))
+                .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+        } else if let progress = activity.progress {
+            ProgressRing(progress: progress, tint: Theme.tint(activity.tint))
+                .frame(width: 16, height: 16)
+        } else if let trailing = activity.trailing {
+            Text(trailing)
+                .lineLimit(1)
+                .foregroundStyle(Theme.tint(activity.tint))
+        } else {
+            Image(systemName: activity.symbol).foregroundStyle(Theme.tint(activity.tint))
+        }
     }
 }

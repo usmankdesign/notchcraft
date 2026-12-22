@@ -38,5 +38,20 @@
     <string>Notchcraft shows your camera as a mirror in the notch, only while the Mirror panel is open. Nothing is recorded or sent anywhere.</string>
     <key>NSAppleEventsUsageDescription</key>
     <string>Notchcraft uses this to show artwork and to play, pause and skip tracks in Music and Spotify.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key>
+    <string>Notchcraft shows a short notice when a keyboard, mouse, trackpad or controller connects or disconnects.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Notchcraft shows download progress and finished downloads in the notch.</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>app.notchcraft.Notchcraft</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>notchcraft</string>
+            </array>
+        </dict>
+    </array>
 </dict>
 </plist>

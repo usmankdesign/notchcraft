@@ -20,6 +20,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         coordinator.start()
     }
 
+    /// `notchcraft://activity?id=build&title=Building&progress=40` starts or updates a live activity,
+    /// so Shortcuts, Raycast, Alfred and shell scripts can all post to the notch.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls where url.scheme == "notchcraft" {
+            coordinator?.handle(url)
+        }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         coordinator?.stop()
     }

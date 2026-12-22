@@ -16,6 +16,8 @@ enum LiveActivity: Equatable {
     case timer
     case meeting(Int)
     case media
+    /// A live activity from another app: a call, a download, or anything posted through the API.
+    case app(AppActivity)
 
     var isAlert: Bool {
         switch self {
@@ -33,6 +35,7 @@ enum LiveActivity: Equatable {
         case .banner: 150
         case .drop: 72
         case .timer, .focus: 48
+        case .app(let activity): activity.startedAt != nil || activity.endsAt != nil ? 54 : 46
         default: 42
         }
     }
@@ -91,12 +94,16 @@ final class NotchViewModel: ObservableObject {
         var list: [LiveActivity] = []
         let waiting = services.agents.queue.count
         if waiting > 0 { list.append(.agent(waiting)) }
+        // Calls come first, as on iPhone, then the other apps' activities by priority.
+        let apps = services.activities.activities.sorted { $0.priority > $1.priority }
+        for activity in apps where activity.priority >= 80 { list.append(.app(activity)) }
         if services.focus.isRunning { list.append(.focus) }
         if services.timers.nextToFinish != nil { list.append(.timer) }
         if services.settings.meetingActivityEnabled, let minutes = services.calendar.minutesUntilNextEvent, minutes <= 5 {
             list.append(.meeting(minutes))
         }
         if services.settings.mediaActivityEnabled && services.media.isPlaying { list.append(.media) }
+        for activity in apps where activity.priority < 80 { list.append(.app(activity)) }
         return list
     }
 
@@ -183,6 +190,14 @@ final class NotchViewModel: ObservableObject {
         case .agent: open(tab: .agent)
         case .focus, .timer: open(tab: .timers)
         case .meeting: open(tab: .calendar)
+        case .app(let activity):
+            if let url = activity.url {
+                NSWorkspace.shared.open(url)
+            } else if let bundle = activity.bundleID, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) {
+                NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+            } else {
+                open()
+            }
         default: open()
         }
     }

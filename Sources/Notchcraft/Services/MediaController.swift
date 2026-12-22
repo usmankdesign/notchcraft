@@ -1,3 +1,5 @@
+import CoreImage
+import SwiftUI
 import AppKit
 import Combine
 
@@ -32,7 +34,11 @@ enum MediaSourcePreference: String, CaseIterable, Identifiable, Codable {
 @MainActor
 final class MediaController: ObservableObject {
     @Published private(set) var nowPlaying: NowPlaying?
-    @Published private(set) var artwork: NSImage?
+    @Published private(set) var artwork: NSImage? {
+        didSet { artworkTint = Self.vividColor(from: artwork) }
+    }
+    /// A bright colour taken from the album art, for the visualizer and the glow behind the player.
+    @Published private(set) var artworkTint: Color = Theme.accent
     @Published private(set) var needsAutomationPermission = false
     @Published private(set) var bridgeActive = false
 
@@ -383,5 +389,20 @@ final class MediaController: ObservableObject {
         let ok = AppleScript.run("tell application \"\(name)\" to \(script)") != nil
         needsAutomationPermission = !ok
         return ok
+    }
+
+    /// Averages the artwork, then lifts saturation and brightness so the colour reads on black.
+    static func vividColor(from image: NSImage?) -> Color {
+        guard let image, let tiff = image.tiffRepresentation, let input = CIImage(data: tiff) else { return Theme.accent }
+        guard let filter = CIFilter(name: "CIAreaAverage", parameters: [kCIInputImageKey: input, kCIInputExtentKey: CIVector(cgRect: input.extent)]),
+              let output = filter.outputImage else { return Theme.accent }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        CIContext(options: [.workingColorSpace: NSNull()]).render(output, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil)
+        let average = NSColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        average.usingColorSpace(.deviceRGB)?.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        // Grey artwork gets the system accent instead of a muddy grey.
+        guard saturation > 0.12 else { return Theme.accent }
+        return Color(nsColor: NSColor(hue: hue, saturation: min(1, max(0.55, saturation * 1.4)), brightness: max(0.85, brightness), alpha: 1))
     }
 }

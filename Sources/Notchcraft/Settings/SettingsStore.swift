@@ -111,6 +111,14 @@ final class SettingsStore: ObservableObject {
         static let screenshotActivity = "screenshotActivity"
         static let screenshotsToShelf = "screenshotsToShelf"
         static let downloadActivity = "downloadActivity"
+        static let callActivity = "callActivity"
+        static let downloadProgressActivity = "downloadProgressActivity"
+        static let bluetoothActivity = "bluetoothActivity"
+        static let displayActivity = "displayActivity"
+        static let unlockActivity = "unlockActivity"
+        static let externalActivities = "externalActivities"
+        static let hideMenuBarWhileOpen = "hideMenuBarWhileOpen"
+        static let artworkGlow = "artworkGlow"
         static let downloadsToShelf = "downloadsToShelf"
         static let twoActivities = "twoActivities"
         static let keepOpenWhileTyping = "keepOpenWhileTyping"
@@ -174,6 +182,14 @@ final class SettingsStore: ObservableObject {
     @Published var screenshotActivity: Bool { didSet { defaults.set(screenshotActivity, forKey: Key.screenshotActivity) } }
     @Published var screenshotsToShelf: Bool { didSet { defaults.set(screenshotsToShelf, forKey: Key.screenshotsToShelf) } }
     @Published var downloadActivity: Bool { didSet { defaults.set(downloadActivity, forKey: Key.downloadActivity) } }
+    @Published var callActivity: Bool { didSet { defaults.set(callActivity, forKey: Key.callActivity) } }
+    @Published var downloadProgressActivity: Bool { didSet { defaults.set(downloadProgressActivity, forKey: Key.downloadProgressActivity) } }
+    @Published var bluetoothActivity: Bool { didSet { defaults.set(bluetoothActivity, forKey: Key.bluetoothActivity) } }
+    @Published var displayActivity: Bool { didSet { defaults.set(displayActivity, forKey: Key.displayActivity) } }
+    @Published var unlockActivity: Bool { didSet { defaults.set(unlockActivity, forKey: Key.unlockActivity) } }
+    @Published var externalActivities: Bool { didSet { defaults.set(externalActivities, forKey: Key.externalActivities) } }
+    @Published var hideMenuBarWhileOpen: Bool { didSet { defaults.set(hideMenuBarWhileOpen, forKey: Key.hideMenuBarWhileOpen) } }
+    @Published var artworkGlow: Bool { didSet { defaults.set(artworkGlow, forKey: Key.artworkGlow) } }
     @Published var downloadsToShelf: Bool { didSet { defaults.set(downloadsToShelf, forKey: Key.downloadsToShelf) } }
     @Published var twoActivities: Bool { didSet { defaults.set(twoActivities, forKey: Key.twoActivities) } }
     @Published var keepOpenWhileTyping: Bool { didSet { defaults.set(keepOpenWhileTyping, forKey: Key.keepOpenWhileTyping) } }
@@ -183,6 +199,7 @@ final class SettingsStore: ObservableObject {
 
     init() {
         let d = UserDefaults.standard
+        Self.migrateFromNotchcraft(into: d)
         d.register(defaults: [
             Key.openOnHover: true,
             Key.hoverDelay: 0.1,
@@ -223,6 +240,14 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
+            Key.callActivity: true,
+            Key.downloadProgressActivity: true,
+            Key.bluetoothActivity: true,
+            Key.displayActivity: true,
+            Key.unlockActivity: true,
+            Key.externalActivities: true,
+            Key.hideMenuBarWhileOpen: true,
+            Key.artworkGlow: true,
             Key.downloadsToShelf: false,
             Key.twoActivities: true,
             Key.keepOpenWhileTyping: true,
@@ -281,6 +306,14 @@ final class SettingsStore: ObservableObject {
         screenshotActivity = d.bool(forKey: Key.screenshotActivity)
         screenshotsToShelf = d.bool(forKey: Key.screenshotsToShelf)
         downloadActivity = d.bool(forKey: Key.downloadActivity)
+        callActivity = d.bool(forKey: Key.callActivity)
+        downloadProgressActivity = d.bool(forKey: Key.downloadProgressActivity)
+        bluetoothActivity = d.bool(forKey: Key.bluetoothActivity)
+        displayActivity = d.bool(forKey: Key.displayActivity)
+        unlockActivity = d.bool(forKey: Key.unlockActivity)
+        externalActivities = d.bool(forKey: Key.externalActivities)
+        hideMenuBarWhileOpen = d.bool(forKey: Key.hideMenuBarWhileOpen)
+        artworkGlow = d.bool(forKey: Key.artworkGlow)
         downloadsToShelf = d.bool(forKey: Key.downloadsToShelf)
         twoActivities = d.bool(forKey: Key.twoActivities)
         keepOpenWhileTyping = d.bool(forKey: Key.keepOpenWhileTyping)
@@ -301,6 +334,16 @@ final class SettingsStore: ObservableObject {
             try SMAppService.mainApp.register()
         } else {
             try SMAppService.mainApp.unregister()
+        }
+    }
+
+    /// Carries settings over from the app's earlier name, once.
+    private static func migrateFromNotchcraft(into defaults: UserDefaults) {
+        guard !defaults.bool(forKey: "migratedFromNotchcraft") else { return }
+        defaults.set(true, forKey: "migratedFromNotchcraft")
+        guard let old = UserDefaults(suiteName: "app.notchcraft.Notchcraft")?.persistentDomain(forName: "app.notchcraft.Notchcraft") else { return }
+        for (key, value) in old where defaults.object(forKey: key) == nil {
+            defaults.set(value, forKey: key)
         }
     }
 }

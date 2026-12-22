@@ -48,6 +48,7 @@ final class AgentServer: ObservableObject {
     var onQueueEmptied: (() -> Void)?
     /// Shows a short notice in the notch: title, detail, SF Symbol name.
     var onNotice: ((String, String?, String) -> Void)?
+    var onActivity: (([String: Any]) -> String?)?
 
     private let settings: SettingsStore
     private var listener: NWListener?
@@ -238,6 +239,18 @@ final class AgentServer: ObservableObject {
                 onNotice?("Codex is done", message, "checkmark.circle.fill")
             }
             http.respond(200, ["ok": true])
+
+        case "/v1/activity":
+            // Any app, script or Shortcut can start, update or end a live activity.
+            guard let body = request.jsonObject else {
+                http.respond(400, ["error": "send a JSON body with id and title"])
+                return
+            }
+            if let error = onActivity?(body) {
+                http.respond(400, ["error": error])
+            } else {
+                http.respond(200, ["ok": true])
+            }
 
         case "/v1/notify":
             // Anything can show a notice: build scripts, cron jobs, other agents.

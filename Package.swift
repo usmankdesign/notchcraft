@@ -20,6 +20,7 @@ let package = Package(
                 .linkedFramework("CoreMediaIO"),
                 .linkedFramework("AudioToolbox"),
                 .linkedFramework("IOKit"),
+                .linkedFramework("IOBluetooth"),
                 .linkedFramework("PDFKit"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("EventKit"),

@@ -135,6 +135,7 @@ struct HomePanel: View {
 
 struct MediaPanel: View {
     @EnvironmentObject private var media: MediaController
+    @EnvironmentObject private var settings: SettingsStore
 
     var body: some View {
         if let track = media.nowPlaying {
@@ -179,6 +180,16 @@ struct MediaPanel: View {
                         ) { media.playPause() }
                         IconButton(symbol: "forward.fill", label: "Next track", size: 34) { media.next() }
                     }
+                }
+            }
+            .background(alignment: .leading) {
+                // A soft glow in the artwork's colour, behind the cover.
+                if settings.artworkGlow {
+                    RadialGradient(colors: [media.artworkTint.opacity(0.32), .clear], center: .init(x: 0.12, y: 0.5), startRadius: 10, endRadius: 260)
+                        .blur(radius: 24)
+                        .padding(-40)
+                        .allowsHitTesting(false)
+                        .animation(.easeInOut(duration: 0.6), value: media.artworkTint)
                 }
             }
         } else {

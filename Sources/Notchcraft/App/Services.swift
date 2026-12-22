@@ -17,6 +17,7 @@ final class Services {
     let system: SystemMonitor
     let notices: NoticeCenter
     let events: SystemEvents
+    let activities: ActivityCenter
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -36,6 +37,7 @@ final class Services {
         system = SystemMonitor(settings: settings)
         notices = NoticeCenter()
         events = SystemEvents(settings: settings)
+        activities = ActivityCenter(settings: settings)
     }
 
     func start() {
@@ -46,6 +48,7 @@ final class Services {
         launch.load()
         system.start()
         events.start()
+        activities.start()
         clipboard.setEnabled(settings.clipboardEnabled)
         if settings.agentServerEnabled {
             agents.start(port: settings.agentPort)
@@ -66,6 +69,14 @@ final class Services {
         }
         events.onNotice = { title, detail, symbol, tint, style, image, file in
             notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, fileURL: file, seconds: style == .banner ? 4 : 2)
+        }
+        activities.onNotice = { title, detail, symbol, tint, style, image in
+            notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, seconds: style == .banner ? 4 : 1.6)
+        }
+        let activities = self.activities
+        agents.onActivity = { [weak self] fields in
+            guard self?.settings.externalActivities ?? false else { return "live activities from other apps are off in Settings" }
+            return activities.apply(fields)
         }
         let shelf = self.shelf
         events.onNewFile = { url in shelf.add([url]) }
@@ -94,6 +105,7 @@ final class Services {
         media.stop()
         system.stop()
         events.stop()
+        activities.stop()
         camera.stop()
         clipboard.setEnabled(false)
     }

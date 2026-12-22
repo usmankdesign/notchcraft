@@ -266,6 +266,7 @@ struct ArtworkView: View {
 /// Four bars that move while music plays and rest when it doesn't, or when Reduce Motion is on.
 struct EqualizerView: View {
     let isPlaying: Bool
+    var tint: Color = Theme.accent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -276,7 +277,7 @@ struct EqualizerView: View {
                     let phase = t * (2.3 + Double(index) * 0.65) + Double(index) * 1.3
                     let level = (isPlaying && !reduceMotion) ? 0.3 + 0.7 * abs(sin(phase)) : 0.4
                     Capsule()
-                        .fill(Theme.accent)
+                        .fill(tint)
                         .frame(width: 3, height: 14 * level)
                 }
             }

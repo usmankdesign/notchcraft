@@ -355,6 +355,22 @@ struct ActivitiesPane: View {
                 Toggle(isOn: $settings.downloadActivity) { IconRow(title: "Finished downloads", symbol: "arrow.down.circle.fill", tint: .blue) }
                 Toggle(isOn: $settings.agentDoneNotices) { IconRow(title: "Claude Code and Codex finished", symbol: "checkmark.circle.fill", tint: .green) }
             }
+            Section {
+                Toggle(isOn: $settings.callActivity) { IconRow(title: "Calls and recordings", symbol: "phone.fill", tint: .green) }
+                Toggle(isOn: $settings.downloadProgressActivity) { IconRow(title: "Download progress", symbol: "arrow.down.circle", tint: .blue) }
+                Toggle(isOn: $settings.bluetoothActivity) { IconRow(title: "Keyboards, mice and controllers", symbol: "dot.radiowaves.left.and.right", tint: .blue) }
+                Toggle(isOn: $settings.displayActivity) { IconRow(title: "Displays connecting", symbol: "display", tint: .indigo) }
+                Toggle(isOn: $settings.unlockActivity) { IconRow(title: "Unlocking your Mac", symbol: "lock.open.fill", tint: .gray) }
+                Toggle(isOn: $settings.externalActivities) { IconRow(title: "Activities from other apps and scripts", symbol: "bolt.fill", tint: .orange) }
+            } header: {
+                Text("Other apps")
+            } footer: {
+                Text("Calls show for Zoom, Teams, FaceTime, Slack, Discord, WhatsApp, Meet in any browser and every other app using the microphone, with a running clock. Apps, scripts and Shortcuts can post their own activity: open notchcraft://activity?id=build&title=Building&progress=40, or send the same fields as JSON to the local API's /v1/activity.")
+            }
+            Section("While the notch is open") {
+                Toggle(isOn: $settings.hideMenuBarWhileOpen) { IconRow(title: "Fold away menu bar icons", symbol: "menubar.rectangle", tint: .gray) }
+                Toggle(isOn: $settings.artworkGlow) { IconRow(title: "Glow in the album art's colour", symbol: "sparkles", tint: .purple) }
+            }
         }
         .formStyle(.grouped)
     }
