@@ -121,6 +121,26 @@ final class AppCoordinator {
     private func showSettings() {
         settingsWindow.show()
     }
+
+    func handle(_ url: URL) {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        var fields: [String: Any] = [:]
+        for item in components.queryItems ?? [] { fields[item.name] = item.value ?? "" }
+        switch url.host {
+        case "activity":
+            guard services.settings.externalActivities else { return }
+            _ = services.activities.apply(fields)
+        case "notify":
+            if let title = fields["title"] as? String {
+                services.notices.show(title, detail: fields["detail"] as? String, symbol: fields["symbol"] as? String ?? "bell.fill", tint: .accent, style: .banner, seconds: 5)
+            }
+        case "open":
+            let tab = (fields["tab"] as? String).flatMap(NotchTab.init(rawValue:))
+            controllers.first?.open(tab: tab, pin: false)
+        default:
+            break
+        }
+    }
 }
 
 extension Notification.Name {
@@ -145,23 +165,4 @@ final class ActionMenuItem: NSMenuItem {
         handler()
     }
 
-    func handle(_ url: URL) {
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
-        var fields: [String: Any] = [:]
-        for item in components.queryItems ?? [] { fields[item.name] = item.value ?? "" }
-        switch url.host {
-        case "activity":
-            guard services.settings.externalActivities else { return }
-            _ = services.activities.apply(fields)
-        case "notify":
-            if let title = fields["title"] as? String {
-                services.notices.show(title, detail: fields["detail"] as? String, symbol: fields["symbol"] as? String ?? "bell.fill", tint: .accent, style: .banner, seconds: 5)
-            }
-        case "open":
-            let tab = (fields["tab"] as? String).flatMap(NotchTab.init(rawValue:))
-            controllers.first?.open(tab: tab, pin: false)
-        default:
-            break
-        }
-    }
 }
