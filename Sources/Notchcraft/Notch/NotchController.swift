@@ -13,16 +13,25 @@ final class NotchPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
-        // Above the menu bar and its status items (which macOS draws above ordinary floating windows),
-        // but below menus, so a right-click menu inside the notch still appears on top.
-        level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         isMovable = false
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
+        // Setting isFloatingPanel resets the level to .floating (below the menu bar), so it has to come
+        // before the level is set.
         isFloatingPanel = true
         becomesKeyOnlyIfNeeded = true
         ignoresMouseEvents = true
+        level = Self.notchLevel
+    }
+
+    /// Above the menu bar and its status items, but below menus, so a right-click menu
+    /// inside the notch still appears on top.
+    static let notchLevel = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
+
+    /// Puts the level back if anything (AppKit or a Space change) lowered it.
+    func keepAboveMenuBar() {
+        if level != Self.notchLevel { level = Self.notchLevel }
     }
 
     override var canBecomeKey: Bool { true }
@@ -34,6 +43,7 @@ final class NotchPanel: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         if (event.type == .leftMouseDown || event.type == .rightMouseDown) && !isKeyWindow {
             makeKey()
+            keepAboveMenuBar()
         }
         super.sendEvent(event)
     }
@@ -42,6 +52,7 @@ final class NotchPanel: NSPanel {
     func giveUpKey() {
         guard isKeyWindow else { return }
         orderOut(nil)
+        keepAboveMenuBar()
         orderFrontRegardless()
     }
 
@@ -52,6 +63,7 @@ final class NotchPanel: NSPanel {
 
     /// Pins the panel to the top centre of a screen, ignoring the menu bar.
     func pin(to frame: NSRect) {
+        keepAboveMenuBar()
         setFrame(frame, display: true)
         setFrameOrigin(frame.origin)
     }
@@ -216,6 +228,7 @@ final class NotchController {
     // MARK: Open and close
 
     func open(tab: NotchTab? = nil, pin: Bool = false) {
+        panel.keepAboveMenuBar()
         if let tab {
             vm.tab = tab
         } else if !vm.isOpen {
