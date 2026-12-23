@@ -934,9 +934,10 @@ struct SpinningDeviceGlyph: View {
     var body: some View {
         if let kind = AirPodsModel.kind(for: symbol) {
             // AirPods turn in real 3D, like the iPhone's Dynamic Island.
+            // Nearly the notch's full height, as on the iPhone.
             AirPods3DView(kind: kind)
-                .frame(width: 30, height: 30)
-                .frame(width: 22, height: 22)
+                .frame(width: 38, height: 38)
+                .frame(width: 28, height: 26)
         } else {
             flatTurn
         }

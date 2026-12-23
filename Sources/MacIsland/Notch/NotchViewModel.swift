@@ -321,7 +321,8 @@ final class NotchViewModel: ObservableObject {
         let inset = ClosedNotchView.edgeMargin * 2
         switch activity {
         case .none, .banner, .airdrop: return 0
-        case .device: return 22 + inset
+        case .device(let connection):
+            return (AirPodsModel.kind(for: connection.symbol) != nil ? 28 : 22) + inset
         case .hud(let hud) where hud.kind == .ringer:
             return max(18, Self.width(hud.muted ? "Silent" : "Ring")) + inset
         case .hud: return 58 + 7 + 22 + inset
