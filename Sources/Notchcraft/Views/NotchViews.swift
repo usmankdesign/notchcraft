@@ -366,7 +366,7 @@ struct ClosedNotchView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .transition(.blurReplace.combined(with: .scale(scale: 0.7)))
+                    .transition(.blurReplace.combined(with: .scale(0.7)))
                 } else {
                     EqualizerView(
                         isPlaying: media.isPlaying,
