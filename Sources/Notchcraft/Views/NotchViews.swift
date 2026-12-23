@@ -82,7 +82,7 @@ struct NotchRootView: View {
                 // Switching panels springs the width like NotchNook and the Dynamic Island,
                 // while the old panel blurs out and the new one blurs in.
                 .animation(NotchViewModel.tabSpring, value: vm.tab)
-                .animation(.spring(duration: 0.38, bounce: 0.18, blendDuration: 0.2), value: vm.showsMediaPeek)
+                .animation(.spring(duration: 0.38, bounce: 0.36, blendDuration: 0.2), value: vm.showsMediaPeek)
                 .background {
                     if glass {
                         Color.black.opacity(0.28).notchGlass(in: shape)
@@ -111,7 +111,7 @@ struct NotchRootView: View {
                 .contextMenu {
                     Button("Edit Widgets") {
                         vm.isPinned = true
-                        withAnimation(.spring(duration: 0.35)) { vm.tab = .home; vm.isEditingWidgets = true }
+                        withAnimation(.spring(duration: 0.35, bounce: 0.3)) { vm.tab = .home; vm.isEditingWidgets = true }
                     }
                     if !vm.services.settings.profiles.isEmpty {
                         Menu("Profile") {
@@ -398,7 +398,7 @@ struct ClosedNotchView: View {
                 }
             }
             .frame(width: 24)
-            .animation(.spring(duration: 0.3, bounce: 0.18, blendDuration: 0.2), value: vm.isHoveringMediaControl)
+            .animation(.spring(duration: 0.3, bounce: 0.38, blendDuration: 0.2), value: vm.isHoveringMediaControl)
         case .app(let activity):
             AppActivityTrailing(activity: activity, now: activities.tick)
         case .lowBattery(let level):
@@ -589,7 +589,7 @@ struct ExpandedNotchView: View {
                         tint: vm.isEditingWidgets ? Theme.mint : .white
                     ) {
                         vm.isPinned = !vm.isEditingWidgets
-                        withAnimation(.spring(duration: 0.35)) { vm.isEditingWidgets.toggle() }
+                        withAnimation(.spring(duration: 0.35, bounce: 0.3)) { vm.isEditingWidgets.toggle() }
                     }
                 }
                 IconButton(
