@@ -120,7 +120,9 @@ final class NotchViewModel: ObservableObject {
         }
         let media = services.media
         if services.settings.mediaActivityEnabled
-            && (media.isSettledPlaying || (services.settings.mediaShowWhenPaused && media.isPausedSession)) {
+            && (media.isSettledPlaying
+                || (media.isPlaying && media.isSessionMedia)
+                || (services.settings.mediaShowWhenPaused && media.isPausedSession)) {
             list.append(.media)
         }
         for activity in apps where activity.priority < 80 { list.append(.app(activity)) }

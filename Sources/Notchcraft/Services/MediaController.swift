@@ -442,6 +442,13 @@ final class MediaController: ObservableObject {
         return track.bundleID == sessionApp
     }
 
+    /// The app whose music already played this session, playing or paused. Resuming it shows at once,
+    /// with no settle delay, so pausing and playing from the notch never makes the activity blink.
+    var isSessionMedia: Bool {
+        guard let track = nowPlaying, isRealMedia else { return false }
+        return track.bundleID == sessionApp
+    }
+
     var isRealMedia: Bool {
         guard let track = nowPlaying else { return false }
         if Self.ignoredMediaSources.contains(track.bundleID) { return false }
