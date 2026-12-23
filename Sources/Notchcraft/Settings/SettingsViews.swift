@@ -833,6 +833,13 @@ struct AgentsPane: View {
     var body: some View {
         Form {
             Section {
+                Toggle(isOn: $settings.cursorUsage) { IconRow(title: "Show Cursor's monthly usage", symbol: "cube.fill", tint: .gray) }
+            } header: {
+                Text("AI limits")
+            } footer: {
+                Text("Limits in the Agents panel come from each tool on this Mac: Codex's own logs, Claude Code's activity, and for Cursor, its saved sign-in, used only to ask cursor.com for your usage. Nothing is stored or sent anywhere else.")
+            }
+            Section {
                 Toggle("Accept approval requests from agents on this Mac", isOn: $settings.agentServerEnabled)
                 LabeledContent("Status") {
                     Text(statusText).foregroundStyle(agents.isListening ? .green : .secondary)

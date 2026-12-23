@@ -79,6 +79,10 @@ struct NotchRootView: View {
                     }
                 }
                 .frame(width: size.width, height: size.height, alignment: .top)
+                // Switching panels springs the width like NotchNook and the Dynamic Island,
+                // while the old panel blurs out and the new one blurs in.
+                .animation(NotchViewModel.tabSpring, value: vm.tab)
+                .animation(.spring(duration: 0.38, bounce: 0.3), value: vm.showsMediaPeek)
                 .background {
                     if glass {
                         Color.black.opacity(0.28).notchGlass(in: shape)
@@ -245,6 +249,14 @@ struct ClosedNotchView: View {
             }
             .frame(height: base.height)
 
+            if vm.showsMediaPeek, let track = media.nowPlaying {
+                MarqueeText(text: track.artist.isEmpty ? track.title : "\(track.title) · \(track.artist)")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.72))
+                    .padding(.horizontal, 12)
+                    .frame(height: NotchViewModel.peekExtraHeight - 4, alignment: .top)
+                    .transition(.blurReplace.combined(with: .opacity))
+            }
             if case .banner(let notice) = activity {
                 BannerContent(notice: notice)
                     .padding(.horizontal, NotchGeometry.closedTopRadius + 14)
@@ -506,13 +518,16 @@ struct ExpandedNotchView: View {
             header
             content
                 .id(vm.tab)
-                .transition(.blurReplace)
+                .transition(.asymmetric(
+                    insertion: .blurReplace.combined(with: .scale(0.96, anchor: .top)),
+                    removal: .blurReplace
+                ))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(.horizontal, 18)
         .padding(.bottom, 16)
         .foregroundStyle(.white)
-        .animation(.spring(duration: 0.35, bounce: 0.12), value: vm.tab)
+        .animation(NotchViewModel.tabSpring, value: vm.tab)
     }
 
     /// Tabs sit to the left of the camera, status and controls to its right.
@@ -532,7 +547,7 @@ struct ExpandedNotchView: View {
             HStack(spacing: 2) {
                 ForEach(shown) { tab in
                     TabButton(tab: tab, isSelected: vm.tab == tab, badge: badge(for: tab)) {
-                        vm.tab = tab
+                        withAnimation(NotchViewModel.tabSpring) { vm.tab = tab }
                     }
                 }
             }
@@ -542,7 +557,7 @@ struct ExpandedNotchView: View {
                 if !overflow.isEmpty {
                     Menu {
                         ForEach(overflow) { tab in
-                            Button { vm.tab = tab } label: { Label(tab.title, systemImage: tab.symbol) }
+                            Button { withAnimation(NotchViewModel.tabSpring) { vm.tab = tab } } label: { Label(tab.title, systemImage: tab.symbol) }
                         }
                     } label: {
                         HStack(spacing: 4) {
@@ -744,5 +759,47 @@ struct HUDBar: View {
         }
         .animation(.spring(duration: 0.22, bounce: 0.05), value: level)
         .accessibilityHidden(true)
+    }
+}
+
+
+/// One line that scrolls slowly when it's wider than its space, like the Dynamic Island's song names.
+struct MarqueeText: View {
+    let text: String
+    @ViewState private var textWidth: CGFloat = 0
+    @ViewState private var boxWidth: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let overflow = textWidth - proxy.size.width
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: overflow <= 0 || reduceMotion)) { context in
+                let offset = overflow > 0 && !reduceMotion ? marqueeOffset(context.date, travel: overflow + 24) : 0
+                HStack(spacing: 24) {
+                    label
+                    if overflow > 0 && !reduceMotion { label }
+                }
+                .offset(x: -offset)
+                .frame(maxWidth: .infinity, alignment: overflow > 0 ? .leading : .center)
+            }
+            .onAppear { boxWidth = proxy.size.width }
+        }
+        .clipped()
+        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.06), .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+    }
+
+    private var label: some View {
+        Text(text)
+            .lineLimit(1)
+            .fixedSize()
+            .background(GeometryReader { inner in Color.clear.onAppear { textWidth = inner.size.width }.onChange(of: text) { _, _ in textWidth = inner.size.width } })
+    }
+
+    /// Waits a moment, scrolls at 30 points a second, then starts over.
+    private func marqueeOffset(_ date: Date, travel: CGFloat) -> CGFloat {
+        let speed: CGFloat = 30, pause: Double = 1.5
+        let cycle = Double(travel / speed) + pause
+        let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
+        return t < pause ? 0 : CGFloat(t - pause) * speed
     }
 }

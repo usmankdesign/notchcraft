@@ -159,6 +159,7 @@ final class Services {
             .sink { [weak self] track, _ in self?.lyrics.update(for: track) }
             .store(in: &cancellables)
 
+        aiUsage.cursorAllowed = { [weak settings] in settings?.cursorUsage ?? false }
         settings.$homeWidgets
             .map { $0.contains(.aiUsage) }
             .removeDuplicates()

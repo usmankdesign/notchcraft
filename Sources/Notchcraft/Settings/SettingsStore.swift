@@ -211,6 +211,7 @@ final class SettingsStore: ObservableObject {
         static let appNotifications = "appNotifications"
         static let mutedNotificationApps = "mutedNotificationApps"
         static let profiles = "profiles"
+        static let cursorUsage = "cursorUsage"
         static let lockScreenWidgets = "lockScreenWidgets"
         static let lockScreenWidgetsAtTop = "lockScreenWidgetsAtTop"
         static let lyricsEnabled = "lyricsEnabled"
@@ -320,6 +321,7 @@ final class SettingsStore: ObservableObject {
     @Published var profiles: [NotchProfile] { didSet { defaults.set(try? JSONEncoder().encode(profiles), forKey: Key.profiles) } }
     @Published var lockScreenWidgets: Bool { didSet { defaults.set(lockScreenWidgets, forKey: Key.lockScreenWidgets) } }
     @Published var lockScreenWidgetsAtTop: Bool { didSet { defaults.set(lockScreenWidgetsAtTop, forKey: Key.lockScreenWidgetsAtTop) } }
+    @Published var cursorUsage: Bool { didSet { defaults.set(cursorUsage, forKey: Key.cursorUsage) } }
     @Published var activeProfile: String? { didSet { defaults.set(activeProfile, forKey: "activeProfile") } }
     @Published var lyricsEnabled: Bool { didSet { defaults.set(lyricsEnabled, forKey: Key.lyricsEnabled) } }
     @Published var waveUsesArtworkColor: Bool { didSet { defaults.set(waveUsesArtworkColor, forKey: Key.waveUsesArtworkColor) } }
@@ -397,7 +399,7 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
-            Key.cornerRadius: 12.0,
+            Key.cornerRadius: 20.0,
             Key.tabShortcuts: true,
             Key.widgetDividers: true,
             Key.agentSound: false,
@@ -409,6 +411,7 @@ final class SettingsStore: ObservableObject {
             Key.prompterSpeed: 1.0,
             Key.prompterSize: 20,
             Key.appNotifications: true,
+            Key.cursorUsage: true,
             Key.lockScreenWidgets: false,
             Key.lockScreenWidgetsAtTop: false,
             Key.lyricsEnabled: true,
@@ -515,8 +518,12 @@ final class SettingsStore: ObservableObject {
         downloadActivity = d.bool(forKey: Key.downloadActivity)
         // Rounder corners by default from v4: an untouched 16 pt (the old default) moves up to 22 pt.
         // v6 matches NotchNook's measured shape: 12 pt flare at the top of the open notch, and paused music stays.
+        if !d.bool(forKey: "notchShape.v7") {
+            d.set(20.0, forKey: Key.cornerRadius)
+            d.set(true, forKey: "notchShape.v7")
+        }
         if !d.bool(forKey: "notchShape.v6") {
-            d.set(12.0, forKey: Key.cornerRadius)
+            d.set(20.0, forKey: Key.cornerRadius)
             d.set(true, forKey: Key.mediaShowWhenPaused)
             d.set(true, forKey: "notchShape.v6")
             d.set(true, forKey: "cornerRadius.v5")
@@ -547,6 +554,7 @@ final class SettingsStore: ObservableObject {
         mutedNotificationApps = d.stringArray(forKey: Key.mutedNotificationApps) ?? []
         profiles = d.data(forKey: Key.profiles).flatMap { try? JSONDecoder().decode([NotchProfile].self, from: $0) } ?? []
         activeProfile = d.string(forKey: "activeProfile")
+        cursorUsage = d.bool(forKey: Key.cursorUsage)
         lockScreenWidgets = d.bool(forKey: Key.lockScreenWidgets)
         lockScreenWidgetsAtTop = d.bool(forKey: Key.lockScreenWidgetsAtTop)
         lyricsEnabled = d.bool(forKey: Key.lyricsEnabled)

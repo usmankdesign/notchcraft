@@ -371,18 +371,31 @@ struct AILimitsView: View {
         } else {
             HStack(alignment: .top, spacing: 26) {
                 Spacer(minLength: 0)
-                if let claude = usage.claude {
-                    let total = 5.0 * 3600
-                    let left = max(0, claude.endsAt.timeIntervalSinceNow)
+                if usage.claudeInstalled || usage.claude != nil {
+                    let window = usage.claude
                     LimitRing(
-                        title: "Claude Code",
+                        title: "Claude",
                         glyph: "asterisk",
                         brand: Color(red: 0.85, green: 0.47, blue: 0.34),
-                        fraction: left / total,
-                        headline: AIUsageWidget.tokens(claude.tokens) + " tokens",
-                        detail: "Window ends " + claude.endsAt.formatted(date: .omitted, time: .shortened),
-                        caption: "\(claude.messages) messages this window",
-                        warns: false
+                        fraction: window.map { max(0, $0.endsAt.timeIntervalSinceNow) / (5 * 3600) } ?? (usage.claudeRunning ? 1 : 0.0001),
+                        headline: usage.claudeRunning ? "Running" : (window == nil ? "Idle" : "Window open"),
+                        detail: window.map { AIUsageWidget.tokens($0.tokens) + " tokens · ends " + $0.endsAt.formatted(date: .omitted, time: .shortened) } ?? "No use in the last 5 hours",
+                        caption: nil,
+                        warns: false,
+                        dimmed: !usage.claudeRunning && window == nil
+                    )
+                }
+                if let cursor = usage.cursor {
+                    let left = max(0, 100 - cursor.usedPercent)
+                    LimitRing(
+                        title: "Cursor",
+                        glyph: "cube.fill",
+                        brand: Color(white: 0.92),
+                        fraction: left / 100,
+                        headline: "\(Int(left.rounded()))% left",
+                        detail: cursor.resetsAt.map { "Monthly · resets " + AIUsageWidget.relative($0) } ?? "Monthly",
+                        caption: cursor.plan.map { $0.capitalized },
+                        warns: true
                     )
                 }
                 ForEach(usage.codex, id: \.label) { limit in
@@ -426,6 +439,7 @@ private struct LimitRing: View {
     let caption: String?
     /// Whether the ring turns orange and red as it runs low (a time window doesn't).
     let warns: Bool
+    var dimmed: Bool = false
     @ViewState private var shown: Double = 0
 
     private var tint: Color {
@@ -448,6 +462,7 @@ private struct LimitRing: View {
                     .overlay(Image(systemName: glyph).font(.system(size: 17, weight: .bold)).foregroundStyle(brand))
             }
             .frame(width: 76, height: 76)
+            .opacity(dimmed ? 0.55 : 1)
             VStack(spacing: 2) {
                 Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 Text(headline).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(tint).monospacedDigit()

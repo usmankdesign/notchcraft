@@ -1,4 +1,5 @@
 import AppKit
+import SQLite3
 
 /// How much of their coding-agent limits the person has used, read from the agents' own local logs:
 /// - Codex writes its rate limits (percent used and when each window resets) into `~/.codex/sessions`.
@@ -19,13 +20,28 @@ final class AIUsage: ObservableObject {
         let endsAt: Date
     }
 
+    struct CursorUsage: Equatable {
+        let usedPercent: Double
+        let resetsAt: Date?
+        let plan: String?
+    }
+
     @Published private(set) var codex: [Limit] = []
     @Published private(set) var claude: ClaudeWindow?
+    @Published private(set) var cursor: CursorUsage?
+    /// Claude Code is installed on this Mac (it has a ~/.claude folder).
+    @Published private(set) var claudeInstalled = false
+    /// A `claude` process is running right now.
+    @Published private(set) var claudeRunning = false
+    @Published private(set) var codexRunning = false
     @Published private(set) var lastRead: Date?
+
+    /// Set from Settings: whether Notchcraft may use Cursor's saved sign-in to ask cursor.com for usage.
+    var cursorAllowed: () -> Bool = { true }
 
     private var timer: Timer?
 
-    var hasAnything: Bool { !codex.isEmpty || claude != nil }
+    var hasAnything: Bool { !codex.isEmpty || claude != nil || claudeInstalled || cursor != nil }
 
     func start() {
         guard timer == nil else { return }
@@ -41,15 +57,126 @@ final class AIUsage: ObservableObject {
     }
 
     func refresh() {
+        let allowCursor = cursorAllowed()
         Task.detached(priority: .utility) {
             let codex = Self.readCodex()
             let claude = Self.readClaude()
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            let installed = FileManager.default.fileExists(atPath: home.appendingPathComponent(".claude").path)
+            let running = Self.runningProcesses()
+            let cursor = allowCursor ? await Self.readCursor() : nil
             await MainActor.run {
                 self.codex = codex
                 self.claude = claude
+                self.claudeInstalled = installed
+                self.claudeRunning = running.contains("claude")
+                self.codexRunning = running.contains("codex")
+                self.cursor = cursor
                 self.lastRead = Date()
             }
         }
+    }
+
+    // MARK: Processes
+
+    /// The names of running processes, lowercased. Only names are read.
+    nonisolated static func runningProcesses() -> Set<String> {
+        let count = proc_listallpids(nil, 0)
+        guard count > 0 else { return [] }
+        var pids = [pid_t](repeating: 0, count: Int(count) + 32)
+        let filled = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        var names = Set<String>()
+        var buffer = [CChar](repeating: 0, count: 256)
+        for pid in pids.prefix(Int(max(0, filled))) where pid > 0 {
+            if proc_name(pid, &buffer, UInt32(buffer.count)) > 0 {
+                names.insert(String(cString: buffer).lowercased())
+            }
+        }
+        return names
+    }
+
+    // MARK: Cursor
+
+    /// Cursor's monthly usage, the way NotchNook shows it: Cursor keeps its sign-in in a local database,
+    /// and its own website reports usage for that account. The sign-in is read only to ask cursor.com,
+    /// is never stored by Notchcraft and goes nowhere else.
+    nonisolated static func readCursor() async -> CursorUsage? {
+        let path = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Cursor/User/globalStorage/state.vscdb").path
+        guard FileManager.default.fileExists(atPath: path), let token = sqliteValue(path, key: "cursorAuth/accessToken"),
+              let user = jwtSubject(token) else { return nil }
+        let userID = user.split(separator: "|").last.map(String.init) ?? user
+        let cookie = "WorkosCursorSessionToken=\(userID)%3A%3A\(token)"
+
+        func get(_ address: String) async -> [String: Any]? {
+            guard let url = URL(string: address) else { return nil }
+            var request = URLRequest(url: url, timeoutInterval: 8)
+            request.setValue(cookie, forHTTPHeaderField: "Cookie")
+            guard let reply = try? await URLSession.shared.data(for: request),
+                  (reply.1 as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return try? JSONSerialization.jsonObject(with: reply.0) as? [String: Any]
+        }
+
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        func date(_ value: Any?) -> Date? {
+            guard let text = value as? String else { return nil }
+            return iso.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+        }
+
+        // Newer plans: a usage summary with the billing cycle and the plan's included usage.
+        if let summary = await get("https://cursor.com/api/usage-summary") {
+            let individual = summary["individualUsage"] as? [String: Any]
+            let plan = individual?["plan"] as? [String: Any]
+            let resets = date(summary["billingCycleEnd"])
+            if let plan, let used = number(plan["used"]), let limit = number(plan["limit"]), limit > 0 {
+                return CursorUsage(usedPercent: min(100, used / limit * 100), resetsAt: resets, plan: summary["membershipType"] as? String)
+            }
+            if let plan, let percent = number(plan["totalPercentUsed"]) ?? number(plan["percentUsed"]) {
+                return CursorUsage(usedPercent: min(100, percent), resetsAt: resets, plan: summary["membershipType"] as? String)
+            }
+            if resets != nil { return CursorUsage(usedPercent: 0, resetsAt: resets, plan: summary["membershipType"] as? String) }
+        }
+        // Older plans: requests used out of the month's allowance.
+        if let usage = await get("https://cursor.com/api/usage?user=\(userID)") {
+            let premium = usage["gpt-4"] as? [String: Any]
+            let used = number(premium?["numRequests"]) ?? 0
+            let start = date(usage["startOfMonth"])
+            let resets = start.flatMap { Calendar.current.date(byAdding: .month, value: 1, to: $0) }
+            if let limit = number(premium?["maxRequestUsage"]), limit > 0 {
+                return CursorUsage(usedPercent: min(100, used / limit * 100), resetsAt: resets, plan: nil)
+            }
+            return CursorUsage(usedPercent: 0, resetsAt: resets, plan: nil)
+        }
+        return nil
+    }
+
+    nonisolated private static func sqliteValue(_ path: String, key: String) -> String? {
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_close(db) }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "SELECT value FROM ItemTable WHERE key = ?1", -1, &statement, nil) == SQLITE_OK else { return nil }
+        defer { sqlite3_finalize(statement) }
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        sqlite3_bind_text(statement, 1, key, -1, transient)
+        guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
+        if let text = sqlite3_column_text(statement, 0) { return String(cString: text) }
+        if let blob = sqlite3_column_blob(statement, 0) {
+            let data = Data(bytes: blob, count: Int(sqlite3_column_bytes(statement, 0)))
+            return String(data: data, encoding: .utf8)
+        }
+        return nil
+    }
+
+    nonisolated private static func jwtSubject(_ token: String) -> String? {
+        let parts = token.split(separator: ".")
+        guard parts.count >= 2 else { return nil }
+        var payload = String(parts[1]).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while payload.count % 4 != 0 { payload += "=" }
+        guard let data = Data(base64Encoded: payload),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return json["sub"] as? String
     }
 
     // MARK: Codex

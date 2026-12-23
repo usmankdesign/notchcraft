@@ -69,6 +69,14 @@ final class NotchViewModel: ObservableObject {
 
     static let bubbleGap: CGFloat = 7
     static let bannerExtraHeight: CGFloat = 52
+    static let peekExtraHeight: CGFloat = 24
+    /// The spring for switching panels: quick, with a little overshoot, like NotchNook's.
+    static let tabSpring = Animation.spring(duration: 0.45, bounce: 0.24)
+
+    var showsMediaPeek: Bool {
+        guard isHovering, !isHoveringMediaControl, !isOpen, case .media = liveActivity else { return false }
+        return services.media.nowPlaying != nil
+    }
 
     init(geometry: NotchGeometry, services: Services) {
         self.geometry = geometry
@@ -158,6 +166,12 @@ final class NotchViewModel: ObservableObject {
         if showsPrivacyDots { wing = wing == 0 ? 22 : wing + 20 }
         var height = base.height + swell * 3
         if case .banner = activity { height = base.height + Self.bannerExtraHeight }
+        // Hovering music peeks the song's name under the camera and grows the notch in both
+        // directions, as NotchNook does, before it opens.
+        if showsMediaPeek {
+            height = base.height + Self.peekExtraHeight
+            wing = max(wing, 60)
+        }
         return CGSize(
             width: base.width + NotchGeometry.closedTopRadius * 2 + wing * 2 + swell * 14,
             height: height
@@ -201,7 +215,7 @@ final class NotchViewModel: ObservableObject {
         let tabs = visibleTabs
         guard !tabs.isEmpty, let index = tabs.firstIndex(of: tab) else { return }
         let next = (index + offset + tabs.count) % tabs.count
-        withAnimation(.spring(duration: 0.35, bounce: 0.15)) { tab = tabs[next] }
+        withAnimation(Self.tabSpring) { tab = tabs[next] }
     }
 
     /// A click on the closed notch: like a tap on the Dynamic Island, it goes to what the activity is about.
