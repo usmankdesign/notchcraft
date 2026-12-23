@@ -179,7 +179,11 @@ final class NotchViewModel: ObservableObject {
         // the song's name peeking underneath adds 15 pt of height and the same width.
         let swell: CGFloat = (isHoveringMediaControl || showsMediaPeek) ? 0 : (isHovering ? 1 : 0)
         let activity = liveActivity
-        var wing = max(activity.wing, measuredWing(for: activity))
+        // Both sides are as wide as the wider side's content plus the same margin on each side of it
+        // (10 pt to the outer edge, 10 pt to the camera). The narrower side keeps the 10 pt from its
+        // outer edge. Only the banner, which spans the whole notch, uses a fixed width.
+        var wing: CGFloat
+        if case .banner = activity { wing = activity.wing } else { wing = measuredWing(for: activity) }
         // The green and orange privacy dots sit after the trailing content, so make room for them too.
         if showsPrivacyDots { wing = wing == 0 ? 22 : wing + 20 }
         var height = base.height + swell * 3
