@@ -518,9 +518,9 @@ struct ExpandedNotchView: View {
             header
             content
                 .id(vm.tab)
-                .transition(.asymmetric(
-                    insertion: .blurReplace.combined(with: .scale(0.96, anchor: .top)),
-                    removal: .blurReplace
+                .transition(AnyTransition.asymmetric(
+                    insertion: AnyTransition(.blurReplace).combined(with: .scale(scale: 0.96, anchor: .top)),
+                    removal: AnyTransition(.blurReplace)
                 ))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
