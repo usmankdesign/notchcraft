@@ -92,7 +92,10 @@ final class ActivityCenter: ObservableObject {
             MainActor.assumeIsolated {
                 guard let self, self.settings.unlockActivity else { return }
                 if self.settings.lockSound { NSSound(named: "Pop")?.play() }
-                self.onNotice?("Unlocked", nil, "lock.open.fill", .white, .compact, nil)
+                // The padlock island shows unlocking; the old "Unlocked" alert only stands in when it's off.
+                if !self.settings.lockScreenNotch {
+                    self.onNotice?("Unlocked", nil, "lock.open.fill", .white, .compact, nil)
+                }
             }
         }
         observers.append((distributed, unlock))

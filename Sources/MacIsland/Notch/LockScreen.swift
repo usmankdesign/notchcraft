@@ -10,7 +10,7 @@ import SwiftUI
 @MainActor
 final class LockScreenController {
     private let services: Services
-    private var panel: NSPanel?
+    private var widgetsPanel: NSPanel?
     private var lockPanel: NSPanel?
     private let lockState = LockState()
     private var observers: [NSObjectProtocol] = []
@@ -19,6 +19,9 @@ final class LockScreenController {
         self.services = services
     }
 
+    /// Both windows are made and moved above the Lock Screen when the app starts, then stay there,
+    /// invisible until needed: macOS won't let a window made after locking appear on the Lock Screen,
+    /// which is why the padlock used to show up only after unlocking.
     func start() {
         let center = DistributedNotificationCenter.default()
         observers.append(center.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
@@ -27,84 +30,102 @@ final class LockScreenController {
         observers.append(center.addObserver(forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.unlocked() }
         })
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.layout() }
+        })
+        prepare()
     }
 
-    /// Shows the widgets for a few seconds, without locking, so their place can be checked.
+    /// Shows the widgets and the padlock for a few seconds, without locking, so their place can be checked.
     func preview() {
-        show()
+        locked(force: true)
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(6))
             self?.unlocked()
         }
     }
 
-    private func locked() {
-        showLockNotch()
-        guard services.settings.lockScreenWidgets else { return }
-        show()
-    }
-
-    /// The notch on the Lock Screen: a padlock, like the iPhone's Dynamic Island while it's locked.
-    private func showLockNotch() {
-        guard services.settings.lockScreenNotch, let screen = NSScreen.screens.first else { return }
-        let geometry = NotchGeometry(screen: screen)
-        let size = CGSize(width: geometry.closedSize.width + NotchGeometry.closedTopRadius * 2 + 2 * 44, height: geometry.closedSize.height + 6)
-        let rect = CGRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height, width: size.width, height: size.height)
-        let panel = lockPanel ?? NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.setFrame(rect, display: true)
+    private func makePanel() -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
         panel.level = .screenSaver
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
-        lockState.unlocked = false
-        lockState.shown = false
-        panel.contentView = NSHostingView(rootView: LockNotchView(state: lockState, cameraWidth: geometry.closedSize.width))
-        panel.orderFrontRegardless()
-        lockPanel = panel
-        SkyLight.shared.moveToLockScreenSpace(panel)
-        withAnimation(.spring(duration: 0.5, bounce: 0.34)) { lockState.shown = true }
+        return panel
     }
 
-    private func show() {
+    private func prepare() {
+        let lock = makePanel()
+        lock.contentView = NSHostingView(rootView: LockNotchView(state: lockState))
+        lockPanel = lock
+
+        let widgets = makePanel()
+        widgets.alphaValue = 0
+        widgets.contentView = NSHostingView(rootView: LockScreenWidgets()
+            .environmentObject(services.media)
+            .environmentObject(services.system)
+            .environmentObject(services.calendar)
+            .environmentObject(services.weather)
+            .environmentObject(services.spectrum))
+        widgetsPanel = widgets
+
+        layout()
+        for panel in [lock, widgets] {
+            panel.orderFrontRegardless()
+            SkyLight.shared.moveToLockScreenSpace(panel)
+        }
+    }
+
+    private func layout() {
         guard let screen = NSScreen.screens.first else { return }
+        let geometry = NotchGeometry(screen: screen)
+        lockState.cameraWidth = geometry.closedSize.width
+        lockState.height = geometry.closedSize.height
+        let lockSize = CGSize(width: geometry.closedSize.width + NotchGeometry.closedTopRadius * 2 + 2 * 46, height: geometry.closedSize.height + 4)
+        lockPanel?.setFrame(CGRect(x: screen.frame.midX - lockSize.width / 2, y: screen.frame.maxY - lockSize.height, width: lockSize.width, height: lockSize.height), display: true)
+
         let size = CGSize(width: 460, height: 96)
         let frame = screen.frame
         let y = services.settings.lockScreenWidgetsAtTop
             ? frame.maxY - frame.height * 0.36 - size.height
             : frame.minY + frame.height * 0.30
-        let rect = CGRect(x: frame.midX - size.width / 2, y: y, width: size.width, height: size.height)
+        widgetsPanel?.setFrame(CGRect(x: frame.midX - size.width / 2, y: y, width: size.width, height: size.height), display: true)
+    }
 
-        let panel = self.panel ?? NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.setFrame(rect, display: true)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.level = .screenSaver
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
-        let root = LockScreenWidgets()
-            .environmentObject(services.media)
-            .environmentObject(services.system)
-            .environmentObject(services.calendar)
-            .environmentObject(services.weather)
-            .environmentObject(services.spectrum)
-        panel.contentView = NSHostingView(rootView: root)
-        panel.orderFrontRegardless()
-        self.panel = panel
-        SkyLight.shared.moveToLockScreenSpace(panel)
+    private func locked(force: Bool = false) {
+        layout()
+        if services.settings.lockScreenNotch || force {
+            lockState.unlocked = false
+            lockState.visible = true
+            withAnimation(.spring(duration: 0.5, bounce: 0.34)) { lockState.shown = true }
+        }
+        if services.settings.lockScreenWidgets || force, let widgetsPanel {
+            widgetsPanel.ignoresMouseEvents = false
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.35
+                widgetsPanel.animator().alphaValue = 1
+            }
+        }
     }
 
     private func unlocked() {
-        panel?.orderOut(nil)
-        guard let lockPanel, lockPanel.isVisible else { return }
+        if let widgetsPanel {
+            widgetsPanel.ignoresMouseEvents = true
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.2
+                widgetsPanel.animator().alphaValue = 0
+            }
+        }
+        guard lockState.shown else { return }
         // The padlock springs open, then the island folds back into the notch.
         withAnimation(.spring(duration: 0.4, bounce: 0.4)) { lockState.unlocked = true }
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(650))
-            withAnimation(.spring(duration: 0.4, bounce: 0.2)) { self?.lockState.shown = false }
-            try? await Task.sleep(for: .milliseconds(420))
-            self?.lockPanel?.orderOut(nil)
+            try? await Task.sleep(for: .milliseconds(700))
+            withAnimation(.spring(duration: 0.45, bounce: 0.22)) { self?.lockState.shown = false }
+            try? await Task.sleep(for: .milliseconds(480))
+            if self?.lockState.shown == false { self?.lockState.visible = false }
         }
     }
 }
@@ -213,17 +234,20 @@ struct LockScreenWidgets: View {
 final class LockState: ObservableObject {
     @Published var shown = false
     @Published var unlocked = false
+    /// Drawn at all; stays on while the island folds back into the camera, then goes off.
+    @Published var visible = false
+    @Published var cameraWidth: CGFloat = 180
+    @Published var height: CGFloat = 32
 }
 
-/// The island on the Lock Screen: the notch grows out to the sides with a padlock on the left,
-/// which opens when you unlock.
+/// The island for locking and unlocking: the notch grows out to the sides with a padlock on the
+/// left, which springs open when you unlock, then folds back into the camera housing.
 struct LockNotchView: View {
     @ObservedObject var state: LockState
-    let cameraWidth: CGFloat
 
     var body: some View {
         GeometryReader { proxy in
-            let width = state.shown ? proxy.size.width : cameraWidth + NotchGeometry.closedTopRadius * 2
+            let closed = state.cameraWidth + NotchGeometry.closedTopRadius * 2
             ZStack(alignment: .leading) {
                 NotchShape(topRadius: NotchGeometry.closedTopRadius, bottomRadius: NotchGeometry.closedBottomRadius)
                     .fill(Color.black)
@@ -231,12 +255,14 @@ struct LockNotchView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .contentTransition(.symbolEffect(.replace))
-                    .padding(.leading, NotchGeometry.closedTopRadius + 12)
+                    .padding(.leading, NotchGeometry.closedTopRadius + 13)
                     .opacity(state.shown ? 1 : 0)
                     .scaleEffect(state.shown ? 1 : 0.5)
             }
-            .frame(width: width, height: proxy.size.height)
+            .frame(width: state.shown ? proxy.size.width : closed, height: proxy.size.height)
             .frame(maxWidth: .infinity)
+            // Invisible when idle, so the window can wait above the Lock Screen without showing.
+            .opacity(state.visible ? 1 : 0)
         }
     }
 }

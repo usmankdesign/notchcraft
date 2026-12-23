@@ -9,7 +9,7 @@ extension HomeWidget {
     var minWidth: CGFloat {
         switch self {
         case .media: 250
-        case .calendar: 225
+        case .calendar: 390
         case .weather: 170
         case .focus: 195
         case .reminders: 190
@@ -263,33 +263,24 @@ struct FocusDialWidget: View {
 struct CalendarWeekWidget: View {
     @EnvironmentObject private var calendar: CalendarService
 
+    /// The same calendar as the Calendar panel, sized for Home: today and the days ahead as
+    /// calendar-coloured cards, beside the month with today circled and dots on busy days.
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            weekStrip
-            if !calendar.hasAccess {
-                Button("Show my calendar") { calendar.requestAccess() }.buttonStyle(PillButtonStyle())
-            } else if calendar.events.isEmpty {
-                Text("Nothing else today").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
-            } else {
-                ForEach(calendar.events.prefix(2)) { event in
-                    HStack(spacing: 8) {
-                        Capsule().fill(Color(nsColor: event.color)).frame(width: 3, height: 26)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(event.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                            Text(timeRange(event)).font(.system(size: 11)).foregroundStyle(Theme.secondary).monospacedDigit()
-                        }
-                        Spacer(minLength: 4)
-                        if let url = event.meetingURL {
-                            Button { NSWorkspace.shared.open(url) } label: { Image(systemName: "video.fill") }
-                                .buttonStyle(PillButtonStyle(kind: .accent))
-                                .help("Join")
-                        }
-                    }
-                }
+        if calendar.hasAccess {
+            HStack(alignment: .top, spacing: 16) {
+                AgendaColumn(compact: true)
+                MonthGrid(compact: true)
+                    .frame(width: 168)
             }
-            Spacer(minLength: 0)
+            .frame(maxHeight: .infinity, alignment: .top)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                weekStrip
+                Button("Show my calendar") { calendar.requestAccess() }.buttonStyle(PillButtonStyle())
+                Spacer(minLength: 0)
+            }
+            .frame(maxHeight: .infinity)
         }
-        .frame(maxHeight: .infinity)
     }
 
     private var weekStrip: some View {

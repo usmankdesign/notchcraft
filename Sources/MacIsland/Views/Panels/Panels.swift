@@ -1113,6 +1113,7 @@ struct SegmentedPills: View {
 /// day's events as cards in their calendar's colour.
 struct AgendaColumn: View {
     @EnvironmentObject private var calendar: CalendarService
+    var compact = false
 
     private var cal: Calendar { Calendar.current }
 
@@ -1137,7 +1138,7 @@ struct AgendaColumn: View {
                 Text(calendar.now.formatted(.dateTime.day())).foregroundStyle(.white)
                 Text("W\(cal.component(.weekOfYear, from: calendar.now))").foregroundStyle(Theme.red.opacity(0.65))
             }
-            .font(.system(size: 15, weight: .bold, design: .rounded))
+            .font(.system(size: compact ? 13 : 15, weight: .bold, design: .rounded))
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1147,7 +1148,7 @@ struct AgendaColumn: View {
                         }
                         Spacer()
                         Button { calendar.newEvent() } label: {
-                            Label("New Event", systemImage: "plus")
+                            Label(compact ? "New" : "New Event", systemImage: "plus")
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(Theme.red)
                                 .padding(.horizontal, 10)
@@ -1156,13 +1157,13 @@ struct AgendaColumn: View {
                         }
                         .buttonStyle(PressableStyle())
                     }
-                    ForEach(todays) { AgendaCard(event: $0, now: calendar.now) }
+                    ForEach(todays) { AgendaCard(event: $0, now: calendar.now, compact: compact) }
                     ForEach(later.prefix(6), id: \.day) { group in
                         Text(Self.dayTitle(group.day))
                             .font(.system(size: 10, weight: .bold, design: .rounded))
                             .foregroundStyle(Theme.tertiary)
                             .padding(.top, 2)
-                        ForEach(group.events) { AgendaCard(event: $0, now: calendar.now) }
+                        ForEach(group.events) { AgendaCard(event: $0, now: calendar.now, compact: compact) }
                     }
                     if later.isEmpty && todays.isEmpty {
                         Text("Nothing in the next two weeks.").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
@@ -1184,6 +1185,7 @@ struct AgendaColumn: View {
 private struct AgendaCard: View {
     let event: UpcomingEvent
     let now: Date
+    var compact = false
 
     var body: some View {
         let tint = Color(nsColor: event.color)
@@ -1191,8 +1193,8 @@ private struct AgendaCard: View {
         HStack(spacing: 9) {
             Capsule().fill(tint).frame(width: 3.5)
             VStack(alignment: .leading, spacing: 1) {
-                Text(event.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(bright).lineLimit(1)
-                Text(timeText).font(.system(size: 11, weight: .medium)).foregroundStyle(bright.opacity(0.8)).lineLimit(1)
+                Text(event.title).font(.system(size: compact ? 12 : 13, weight: .semibold)).foregroundStyle(bright).lineLimit(1)
+                Text(timeText).font(.system(size: compact ? 10 : 11, weight: .medium)).foregroundStyle(bright.opacity(0.8)).lineLimit(1)
             }
             Spacer(minLength: 4)
             if let url = event.meetingURL, !event.isAllDay, event.end > now {
@@ -1204,7 +1206,7 @@ private struct AgendaCard: View {
                 .buttonStyle(PressableStyle())
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, compact ? 4 : 6)
         .padding(.leading, 7)
         .padding(.trailing, 8)
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint.opacity(0.16)))
@@ -1224,6 +1226,7 @@ private struct AgendaCard: View {
 /// weekends dimmed, with arrows to move between months and a button to open Calendar.
 struct MonthGrid: View {
     @EnvironmentObject private var calendar: CalendarService
+    var compact = false
     @ViewState private var offset = 0
 
     private var cal: Calendar { Calendar.current }
@@ -1238,7 +1241,7 @@ struct MonthGrid: View {
                 circleButton("arrow.up.left.and.arrow.down.right") { calendar.openCalendarApp() }
                 Button { withAnimation(.spring(duration: 0.3)) { offset = 0 } } label: {
                     Text(month.formatted(.dateTime.month(.abbreviated)).uppercased())
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .font(.system(size: compact ? 13 : 15, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.red)
                 }
                 .buttonStyle(.plain)
@@ -1246,13 +1249,13 @@ struct MonthGrid: View {
             let symbols = orderedWeekdaySymbols
             HStack(spacing: 0) {
                 ForEach(Array(symbols.enumerated()), id: \.offset) { _, symbol in
-                    Text(symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
+                    Text(symbol).font(.system(size: compact ? 9 : 11, weight: .semibold)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
                 }
             }
             let days = gridDays(for: month)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 1) {
                 ForEach(Array(days.enumerated()), id: \.offset) { _, day in
-                    if let day { dayCell(day) } else { Color.clear.frame(height: 22) }
+                    if let day { dayCell(day) } else { Color.clear.frame(height: compact ? 18 : 22) }
                 }
             }
             .id(offset)
@@ -1266,20 +1269,20 @@ struct MonthGrid: View {
         let busy = calendar.busyDays.contains(cal.startOfDay(for: day))
         return VStack(spacing: 1) {
             Text(day.formatted(.dateTime.day()))
-                .font(.system(size: 12, weight: isToday ? .bold : .semibold, design: .rounded))
+                .font(.system(size: compact ? 10 : 12, weight: isToday ? .bold : .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(isToday ? Color.white : (weekend ? Theme.tertiary : Color.white))
-                .frame(width: 19, height: 19)
+                .frame(width: compact ? 16 : 19, height: compact ? 16 : 19)
                 .background(Circle().fill(isToday ? Theme.red : .clear))
             Circle().fill(busy && !isToday ? Theme.secondary : .clear).frame(width: 3, height: 3)
         }
-        .frame(height: 22)
+        .frame(height: compact ? 18 : 22)
     }
 
     private func circleButton(_ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 10, weight: .bold))
-                .frame(width: 22, height: 22)
+            Image(systemName: symbol).font(.system(size: compact ? 8 : 10, weight: .bold))
+                .frame(width: compact ? 18 : 22, height: compact ? 18 : 22)
                 .background(Circle().fill(Theme.surfaceStrong))
         }
         .buttonStyle(PressableStyle())
