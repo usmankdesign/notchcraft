@@ -929,17 +929,19 @@ struct AirDropCard: View {
 /// The device turning in place, like the AirPods when you open the case near an iPhone.
 struct SpinningDeviceGlyph: View {
     let symbol: String
-    @ViewState private var angle: Double = 0
+    @ViewState private var start = Date()
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 17, weight: .medium))
-            .foregroundStyle(.white)
-            .frame(width: 22, height: 22)
-            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
-            .onAppear {
-                withAnimation(.linear(duration: 2.6).repeatForever(autoreverses: false)) { angle = 360 }
-            }
+        // Driven by the clock rather than a repeating animation, which would also loop the
+        // glyph's position while the notch grows around it.
+        TimelineView(.animation) { context in
+            let angle = context.date.timeIntervalSince(start).truncatingRemainder(dividingBy: 2.6) / 2.6 * 360
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(.white)
+                .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+        }
+        .frame(width: 22, height: 22)
     }
 }
 
@@ -948,7 +950,6 @@ struct SpinningDeviceGlyph: View {
 struct DeviceBatteryRing: View {
     let connection: DeviceConnections.Connection
     @ViewState private var shown: Double = 0
-    @ViewState private var spin = false
 
     var body: some View {
         ZStack {
@@ -964,13 +965,12 @@ struct DeviceBatteryRing: View {
                     .foregroundStyle(Color(red: 0.2, green: 0.84, blue: 0.29))
                     .transition(.scale.combined(with: .opacity))
             } else {
-                Circle()
-                    .trim(from: 0, to: 0.22)
-                    .stroke(Color(red: 0.2, green: 0.84, blue: 0.29), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
-                    .rotationEffect(.degrees(spin ? 360 : 0))
-                    .onAppear {
-                        withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { spin = true }
-                    }
+                TimelineView(.animation) { context in
+                    Circle()
+                        .trim(from: 0, to: 0.22)
+                        .stroke(Color(red: 0.2, green: 0.84, blue: 0.29), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                        .rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.9) / 0.9 * 360))
+                }
             }
         }
         .frame(width: 20, height: 20)
