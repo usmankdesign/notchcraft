@@ -234,7 +234,10 @@ struct ClosedNotchView: View {
     @EnvironmentObject private var events: SystemEvents
     @EnvironmentObject private var activities: ActivityCenter
 
-    /// Each side's fixed width, so neither side's content can push the other off centre.
+    /// The same distance from both outer edges to the content.
+    static let edgeMargin: CGFloat = 10
+
+    /// Each side's fixed width, so neither side's content can push the other off.
     private var wingWidth: CGFloat {
         max(0, (vm.closedSize.width - NotchGeometry.closedTopRadius * 2 - vm.baseSize.width) / 2)
     }
@@ -243,12 +246,13 @@ struct ClosedNotchView: View {
         let base = vm.baseSize
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                // Each side's content sits centred between the notch's outer edge and the camera
-                // housing, like the Dynamic Island, rather than pinned to the outer edge.
+                // Both sides keep the same margin from the notch's outer edges, so the left and
+                // right content mirror each other exactly.
                 leading
                     .lineLimit(1)
                     .fixedSize()
-                    .frame(width: wingWidth, alignment: .center)
+                    .padding(.leading, Self.edgeMargin)
+                    .frame(width: wingWidth, alignment: .leading)
                 Color.clear.frame(width: base.width)
                 HStack(spacing: 6) {
                     trailing
@@ -256,7 +260,8 @@ struct ClosedNotchView: View {
                         .fixedSize()
                     if vm.showsPrivacyDots { privacyDots }
                 }
-                .frame(width: wingWidth, alignment: .center)
+                .padding(.trailing, Self.edgeMargin)
+                .frame(width: wingWidth, alignment: .trailing)
             }
             // On the wave hover the row grows with the notch, so the artwork and play/pause stay centred.
             .frame(height: base.height + (vm.isHoveringMediaControl ? NotchViewModel.waveHoverExtraHeight : 0))
