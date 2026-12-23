@@ -51,7 +51,8 @@ final class LockScreenController {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.ignoresMouseEvents = true
-        panel.level = .screenSaver
+        panel.canBecomeVisibleWithoutLogin = true
+        panel.level = NSWindow.Level(rawValue: Int(Int32.max - 2))
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         return panel
     }
@@ -96,6 +97,10 @@ final class LockScreenController {
 
     private func locked(force: Bool = false) {
         layout()
+        for panel in [lockPanel, widgetsPanel].compactMap({ $0 }) {
+            panel.orderFrontRegardless()
+            SkyLight.shared.moveToLockScreenSpace(panel)
+        }
         if services.settings.lockScreenNotch || force {
             lockState.unlocked = false
             lockState.visible = true
@@ -155,7 +160,8 @@ final class SkyLight {
         else { return }
         connection = unsafeBitCast(main, to: MainConnection.self)()
         space = unsafeBitCast(create, to: SpaceCreate.self)(connection, 1, 0)
-        _ = unsafeBitCast(level, to: SpaceSetLevel.self)(connection, space, 100)
+        // 400 sits above the Lock Screen (300), where Notification Centre shows while locked.
+        _ = unsafeBitCast(level, to: SpaceSetLevel.self)(connection, space, 400)
         _ = unsafeBitCast(show, to: ShowSpaces.self)(connection, [space] as CFArray)
         addWindows = unsafeBitCast(add, to: AddWindows.self)
     }

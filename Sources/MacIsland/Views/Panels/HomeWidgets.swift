@@ -9,7 +9,7 @@ extension HomeWidget {
     var minWidth: CGFloat {
         switch self {
         case .media: 250
-        case .calendar: 390
+        case .calendar: 240
         case .weather: 170
         case .focus: 195
         case .reminders: 190
@@ -267,12 +267,8 @@ struct CalendarWeekWidget: View {
     /// calendar-coloured cards, beside the month with today circled and dots on busy days.
     var body: some View {
         if calendar.hasAccess {
-            HStack(alignment: .top, spacing: 16) {
-                AgendaColumn(compact: true)
-                MonthGrid(compact: true)
-                    .frame(width: 168)
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
+            AgendaColumn(compact: true)
+                .frame(maxHeight: .infinity, alignment: .top)
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 weekStrip
