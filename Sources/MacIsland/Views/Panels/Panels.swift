@@ -257,30 +257,10 @@ struct CalendarPanel: View {
 
     var body: some View {
         if calendar.hasAccess {
-            if let first = calendar.events.first {
-                HStack(alignment: .top, spacing: 12) {
-                    EventCard(event: first, now: calendar.now)
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(calendar.events.dropFirst()) { event in
-                            HStack(spacing: 8) {
-                                Capsule().fill(Color(nsColor: event.color)).frame(width: 4, height: 28)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(event.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                                    Text(event.start.formatted(date: .omitted, time: .shortened))
-                                        .font(.system(size: 11, design: .rounded))
-                                        .foregroundStyle(Theme.tertiary)
-                                }
-                            }
-                        }
-                        Spacer(minLength: 0)
-                        Button("Open Calendar") { calendar.openCalendarApp() }.buttonStyle(PillButtonStyle())
-                    }
-                    .frame(width: 180, alignment: .leading)
-                }
-            } else {
-                EmptyStateView(symbol: "calendar", title: "Nothing in the next 12 hours", message: "Your next event shows here, with a Join button for video calls.") {
-                    Button("Open Calendar") { calendar.openCalendarApp() }.buttonStyle(PillButtonStyle())
-                }
+            HStack(alignment: .top, spacing: 24) {
+                AgendaColumn()
+                MonthGrid()
+                    .frame(width: 250)
             }
         } else if calendar.status == .notDetermined {
             EmptyStateView(symbol: "calendar", title: "See your next meeting here", message: "MacIsland reads the calendars on this Mac. Nothing leaves it.") {
@@ -1123,5 +1103,204 @@ struct SegmentedPills: View {
         }
         .padding(2)
         .background(Capsule().fill(Theme.surface))
+    }
+}
+
+
+// MARK: - Calendar panel parts
+
+/// Today and the days ahead, like Apple's Calendar widget: the date and week up top, then each
+/// day's events as cards in their calendar's colour.
+struct AgendaColumn: View {
+    @EnvironmentObject private var calendar: CalendarService
+
+    private var cal: Calendar { Calendar.current }
+
+    private var groups: [(day: Date, events: [UpcomingEvent])] {
+        let today = cal.startOfDay(for: calendar.now)
+        var result: [(Date, [UpcomingEvent])] = []
+        for event in calendar.agenda {
+            let day = max(cal.startOfDay(for: event.start), today)
+            if let index = result.firstIndex(where: { $0.0 == day }) { result[index].1.append(event) }
+            else { result.append((day, [event])) }
+        }
+        return result.map { (day: $0.0, events: $0.1) }
+    }
+
+    var body: some View {
+        let today = cal.startOfDay(for: calendar.now)
+        let todays = groups.first { $0.day == today }?.events ?? []
+        let later = groups.filter { $0.day != today }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(calendar.now.formatted(.dateTime.weekday(.abbreviated)).uppercased()).foregroundStyle(Theme.red)
+                Text(calendar.now.formatted(.dateTime.day())).foregroundStyle(.white)
+                Text("W\(cal.component(.weekOfYear, from: calendar.now))").foregroundStyle(Theme.red.opacity(0.65))
+            }
+            .font(.system(size: 15, weight: .bold, design: .rounded))
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        if todays.isEmpty {
+                            Text("No events").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.tertiary)
+                        }
+                        Spacer()
+                        Button { calendar.newEvent() } label: {
+                            Label("New Event", systemImage: "plus")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(Theme.red)
+                                .padding(.horizontal, 10)
+                                .frame(height: 24)
+                                .background(Capsule().fill(Theme.red.opacity(0.16)))
+                        }
+                        .buttonStyle(PressableStyle())
+                    }
+                    ForEach(todays) { AgendaCard(event: $0, now: calendar.now) }
+                    ForEach(later.prefix(6), id: \.day) { group in
+                        Text(Self.dayTitle(group.day))
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(Theme.tertiary)
+                            .padding(.top, 2)
+                        ForEach(group.events) { AgendaCard(event: $0, now: calendar.now) }
+                    }
+                    if later.isEmpty && todays.isEmpty {
+                        Text("Nothing in the next two weeks.").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    static func dayTitle(_ day: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInTomorrow(day) { return "TOMORROW, " + day.formatted(.dateTime.day().month(.abbreviated)).uppercased() }
+        return day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)).uppercased()
+    }
+}
+
+private struct AgendaCard: View {
+    let event: UpcomingEvent
+    let now: Date
+
+    var body: some View {
+        let tint = Color(nsColor: event.color)
+        let bright = Color(nsColor: event.color.blended(withFraction: 0.4, of: .white) ?? event.color)
+        HStack(spacing: 9) {
+            Capsule().fill(tint).frame(width: 3.5)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(event.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(bright).lineLimit(1)
+                Text(timeText).font(.system(size: 11, weight: .medium)).foregroundStyle(bright.opacity(0.8)).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if let url = event.meetingURL, !event.isAllDay, event.end > now {
+                Button { NSWorkspace.shared.open(url) } label: {
+                    Text("Join").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                        .padding(.horizontal, 10).frame(height: 22)
+                        .background(Capsule().fill(tint))
+                }
+                .buttonStyle(PressableStyle())
+            }
+        }
+        .padding(.vertical, 6)
+        .padding(.leading, 7)
+        .padding(.trailing, 8)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint.opacity(0.16)))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var timeText: String {
+        if event.isAllDay { return "All day" }
+        let start = event.start.formatted(date: .omitted, time: .shortened)
+        let end = event.end.formatted(date: .omitted, time: .shortened)
+        if event.start <= now && event.end > now { return "Now · until \(end)" }
+        return "\(start) – \(end)"
+    }
+}
+
+/// The month like Apple's Calendar widget: today in a red circle, a dot under days with events,
+/// weekends dimmed, with arrows to move between months and a button to open Calendar.
+struct MonthGrid: View {
+    @EnvironmentObject private var calendar: CalendarService
+    @ViewState private var offset = 0
+
+    private var cal: Calendar { Calendar.current }
+
+    var body: some View {
+        let month = cal.date(byAdding: .month, value: offset, to: monthStart(calendar.now)) ?? calendar.now
+        VStack(spacing: 4) {
+            HStack(spacing: 6) {
+                Spacer()
+                circleButton("chevron.left") { withAnimation(.spring(duration: 0.3)) { offset -= 1 } }
+                circleButton("chevron.right") { withAnimation(.spring(duration: 0.3)) { offset += 1 } }
+                circleButton("arrow.up.left.and.arrow.down.right") { calendar.openCalendarApp() }
+                Button { withAnimation(.spring(duration: 0.3)) { offset = 0 } } label: {
+                    Text(month.formatted(.dateTime.month(.abbreviated)).uppercased())
+                        .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.red)
+                }
+                .buttonStyle(.plain)
+            }
+            let symbols = orderedWeekdaySymbols
+            HStack(spacing: 0) {
+                ForEach(Array(symbols.enumerated()), id: \.offset) { _, symbol in
+                    Text(symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.tertiary).frame(maxWidth: .infinity)
+                }
+            }
+            let days = gridDays(for: month)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 1) {
+                ForEach(Array(days.enumerated()), id: \.offset) { _, day in
+                    if let day { dayCell(day) } else { Color.clear.frame(height: 22) }
+                }
+            }
+            .id(offset)
+            .transition(.blurReplace)
+        }
+    }
+
+    private func dayCell(_ day: Date) -> some View {
+        let isToday = cal.isDateInToday(day)
+        let weekend = cal.isDateInWeekend(day)
+        let busy = calendar.busyDays.contains(cal.startOfDay(for: day))
+        return VStack(spacing: 1) {
+            Text(day.formatted(.dateTime.day()))
+                .font(.system(size: 12, weight: isToday ? .bold : .semibold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(isToday ? Color.white : (weekend ? Theme.tertiary : Color.white))
+                .frame(width: 19, height: 19)
+                .background(Circle().fill(isToday ? Theme.red : .clear))
+            Circle().fill(busy && !isToday ? Theme.secondary : .clear).frame(width: 3, height: 3)
+        }
+        .frame(height: 22)
+    }
+
+    private func circleButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .bold))
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(Theme.surfaceStrong))
+        }
+        .buttonStyle(PressableStyle())
+    }
+
+    private var orderedWeekdaySymbols: [String] {
+        let symbols = cal.veryShortStandaloneWeekdaySymbols
+        let first = cal.firstWeekday - 1
+        return Array(symbols[first...] + symbols[..<first])
+    }
+
+    private func monthStart(_ date: Date) -> Date {
+        cal.date(from: cal.dateComponents([.year, .month], from: date)) ?? date
+    }
+
+    private func gridDays(for month: Date) -> [Date?] {
+        guard let range = cal.range(of: .day, in: .month, for: month) else { return [] }
+        let weekday = cal.component(.weekday, from: month)
+        let leading = (weekday - cal.firstWeekday + 7) % 7
+        var days: [Date?] = Array(repeating: nil, count: leading)
+        for day in range { days.append(cal.date(byAdding: .day, value: day - 1, to: month)) }
+        return days
     }
 }

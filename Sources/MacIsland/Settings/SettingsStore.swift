@@ -57,7 +57,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .mirror, .timers: 480
         case .shelf, .notes: 520
         case .clipboard, .prompter, .agent: 560
-        case .calendar: 600
+        case .calendar: 660
         case .translate, .commands: 660
         }
     }

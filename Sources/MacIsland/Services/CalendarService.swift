@@ -11,6 +11,7 @@ struct UpcomingEvent: Identifiable, Equatable {
     let color: NSColor
     let meetingURL: URL?
     let provider: String?
+    var isAllDay = false
 
     static func == (lhs: UpcomingEvent, rhs: UpcomingEvent) -> Bool {
         lhs.id == rhs.id && lhs.start == rhs.start && lhs.end == rhs.end && lhs.title == rhs.title
@@ -21,6 +22,11 @@ struct UpcomingEvent: Identifiable, Equatable {
 @MainActor
 final class CalendarService: ObservableObject {
     @Published private(set) var events: [UpcomingEvent] = []
+    /// Today and the next two weeks, all-day events included, for the Calendar panel's agenda.
+    @Published private(set) var agenda: [UpcomingEvent] = []
+    /// The days, as start-of-day dates, that have at least one event in the months around now,
+    /// for the dots under the month grid.
+    @Published private(set) var busyDays: Set<Date> = []
     @Published private(set) var status: EKAuthorizationStatus = EKEventStore.authorizationStatus(for: .event)
     @Published private(set) var now = Date()
 
@@ -93,6 +99,47 @@ final class CalendarService: ObservableObject {
             .sorted { $0.startDate < $1.startDate }
             .prefix(3)
             .map(Self.makeEvent)
+
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: current)
+        let agendaEnd = cal.date(byAdding: .day, value: 15, to: today) ?? current.addingTimeInterval(15 * 86400)
+        agenda = store.events(matching: store.predicateForEvents(withStart: today, end: agendaEnd, calendars: nil))
+            .filter { event in
+                event.status != .canceled
+                    && (event.isAllDay || event.endDate > current)
+                    && !(event.attendees?.contains { $0.isCurrentUser && $0.participantStatus == .declined } ?? false)
+            }
+            .sorted { a, b in
+                // By day, then all-day events first, then by time.
+                let dayA = cal.startOfDay(for: max(a.startDate, today)), dayB = cal.startOfDay(for: max(b.startDate, today))
+                if dayA != dayB { return dayA < dayB }
+                if a.isAllDay != b.isAllDay { return a.isAllDay }
+                return a.startDate < b.startDate
+            }
+            .prefix(40)
+            .map(Self.makeEvent)
+
+        // Dots for last month, this month and the next two.
+        let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: current)) ?? today
+        let rangeStart = cal.date(byAdding: .month, value: -1, to: monthStart) ?? monthStart
+        let rangeEnd = cal.date(byAdding: .month, value: 3, to: monthStart) ?? agendaEnd
+        var days = Set<Date>()
+        for event in store.events(matching: store.predicateForEvents(withStart: rangeStart, end: rangeEnd, calendars: nil)) where event.status != .canceled {
+            var day = cal.startOfDay(for: event.startDate)
+            let last = cal.startOfDay(for: event.endDate.addingTimeInterval(event.isAllDay ? -1 : 0))
+            var guardCount = 0
+            while day <= last && guardCount < 62 {
+                days.insert(day)
+                day = cal.date(byAdding: .day, value: 1, to: day) ?? last.addingTimeInterval(1)
+                guardCount += 1
+            }
+        }
+        busyDays = days
+    }
+
+    /// Opens Calendar to add an event; it starts on today's view.
+    func newEvent() {
+        openCalendarApp()
     }
 
     private static func makeEvent(_ event: EKEvent) -> UpcomingEvent {
@@ -105,7 +152,8 @@ final class CalendarService: ObservableObject {
             location: event.location,
             color: event.calendar?.color ?? .systemOrange,
             meetingURL: link?.url,
-            provider: link?.provider
+            provider: link?.provider,
+            isAllDay: event.isAllDay
         )
     }
 }

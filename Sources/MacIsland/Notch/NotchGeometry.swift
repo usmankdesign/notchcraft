@@ -8,7 +8,7 @@ struct NotchGeometry: Equatable {
     let closedSize: CGSize
 
     static let openContentWidth: CGFloat = 640
-    static let openContentHeight: CGFloat = 214
+    static let openContentHeight: CGFloat = 248
     /// One radius for every outer corner where the notch meets the menu bar, open or closed:
     /// the same as the display's own rounded corners.
     /// Set in Settings › Appearance › Corner roundness, so it can be matched to the display by eye.
