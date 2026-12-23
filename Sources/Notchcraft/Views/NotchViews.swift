@@ -414,7 +414,7 @@ struct ClosedNotchView: View {
         case .lowBattery(let level):
             BatteryShape(level: level, charging: false)
                 .scaleEffect(0.6)
-                .frame(width: 26, height: 13)
+                .frame(width: 28, height: 14)
         }
     }
 
