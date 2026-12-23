@@ -14,7 +14,7 @@ struct NotchGeometry: Equatable {
     /// Set in Settings › Appearance › Corner roundness, so it can be matched to the display by eye.
     static var screenCornerRadius: CGFloat {
         let value = UserDefaults.standard.double(forKey: "cornerRadius")
-        return value > 0 ? CGFloat(value) : 28
+        return value > 0 ? CGFloat(value) : 12
     }
     /// The closed notch's flare where it meets the top of the screen.
     static let closedTopRadius: CGFloat = 7
@@ -22,7 +22,7 @@ struct NotchGeometry: Equatable {
     /// outer curves read as part of the screen's edge.
     static var openTopRadius: CGFloat { screenCornerRadius }
     static let closedBottomRadius: CGFloat = 10
-    static let openBottomRadius: CGFloat = 34
+    static let openBottomRadius: CGFloat = 32
     /// Extra width on each side of the camera when a live activity shows.
     static let activityWing: CGFloat = 40
     static let dropWing: CGFloat = 72

@@ -111,7 +111,7 @@ final class NotchViewModel: ObservableObject {
         }
         let media = services.media
         if services.settings.mediaActivityEnabled
-            && (media.isSettledPlaying || (services.settings.mediaShowWhenPaused && media.isRealMedia)) {
+            && (media.isSettledPlaying || (services.settings.mediaShowWhenPaused && media.isPausedSession)) {
             list.append(.media)
         }
         for activity in apps where activity.priority < 80 { list.append(.app(activity)) }
@@ -151,7 +151,7 @@ final class NotchViewModel: ObservableObject {
     var closedSize: CGSize {
         let base = baseSize
         // Hovering the music wave grows the notch a touch more, to show a play/pause button there.
-        let swell: CGFloat = isHoveringMediaControl ? 1.6 : (isHovering ? 1 : 0)
+        let swell: CGFloat = isHoveringMediaControl ? 0.5 : (isHovering ? 1 : 0)
         let activity = liveActivity
         var wing = max(activity.wing, measuredWing(for: activity))
         // The green and orange privacy dots sit after the trailing content, so make room for them too.

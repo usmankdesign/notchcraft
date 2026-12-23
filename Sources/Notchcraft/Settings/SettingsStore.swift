@@ -53,11 +53,12 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
     var preferredWidth: CGFloat {
         switch self {
         case .home, .launch, .shortcuts, .toggles, .system: 1180
-        case .media: 560
-        case .mirror, .timers: 580
-        case .shelf, .notes, .clipboard: 640
-        case .calendar, .agent, .prompter: 700
-        case .translate, .commands: 760
+        case .media: 440
+        case .mirror, .timers: 480
+        case .shelf, .notes: 520
+        case .clipboard, .prompter, .agent: 560
+        case .calendar: 600
+        case .translate, .commands: 660
         }
     }
 
@@ -396,7 +397,7 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
-            Key.cornerRadius: 28.0,
+            Key.cornerRadius: 12.0,
             Key.tabShortcuts: true,
             Key.widgetDividers: true,
             Key.agentSound: false,
@@ -424,7 +425,7 @@ final class SettingsStore: ObservableObject {
             Key.quietSummary: true,
             Key.callShowsNextEvent: true,
             Key.lowBatteryActivity: true,
-            Key.mediaShowWhenPaused: false,
+            Key.mediaShowWhenPaused: true,
             Key.trackChangePeek: true,
             Key.remindersSync: true,
             Key.deviceBatteryAlerts: true,
@@ -513,6 +514,14 @@ final class SettingsStore: ObservableObject {
         screenshotsToShelf = d.bool(forKey: Key.screenshotsToShelf)
         downloadActivity = d.bool(forKey: Key.downloadActivity)
         // Rounder corners by default from v4: an untouched 16 pt (the old default) moves up to 22 pt.
+        // v6 matches NotchNook's measured shape: 12 pt flare at the top of the open notch, and paused music stays.
+        if !d.bool(forKey: "notchShape.v6") {
+            d.set(12.0, forKey: Key.cornerRadius)
+            d.set(true, forKey: Key.mediaShowWhenPaused)
+            d.set(true, forKey: "notchShape.v6")
+            d.set(true, forKey: "cornerRadius.v5")
+            d.set(true, forKey: "cornerRadius.v4")
+        }
         if !d.bool(forKey: "cornerRadius.v5") {
             if d.double(forKey: Key.cornerRadius) <= 22 { d.set(28.0, forKey: Key.cornerRadius) }
             d.set(true, forKey: "cornerRadius.v5")

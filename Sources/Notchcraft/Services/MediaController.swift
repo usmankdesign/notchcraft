@@ -420,6 +420,15 @@ final class MediaController: ObservableObject {
         "com.apple.controlcenter", "com.apple.SiriNCService", "com.apple.FaceTime", "com.apple.Photos",
     ]
 
+    /// The app whose music really played this session. Pausing it keeps the activity in the notch,
+    /// like NotchNook; a paused track that never played here (say, from before login) doesn't show.
+    @Published private(set) var sessionApp: String?
+
+    var isPausedSession: Bool {
+        guard let track = nowPlaying, !track.isPlaying, isRealMedia else { return false }
+        return track.bundleID == sessionApp
+    }
+
     var isRealMedia: Bool {
         guard let track = nowPlaying else { return false }
         if Self.ignoredMediaSources.contains(track.bundleID) { return false }
@@ -440,7 +449,10 @@ final class MediaController: ObservableObject {
                 try? await Task.sleep(for: .seconds(1.5))
                 guard let self, !Task.isCancelled else { return }
                 self.settleTask = nil
-                if self.nowPlaying?.isPlaying == true && self.isRealMedia { self.isSettledPlaying = true }
+                if self.nowPlaying?.isPlaying == true && self.isRealMedia {
+                    self.isSettledPlaying = true
+                    self.sessionApp = self.nowPlaying?.bundleID
+                }
             }
         }
         if let track = nowPlaying, let old, track.isPlaying, isSettledPlaying,
