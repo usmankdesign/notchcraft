@@ -109,6 +109,11 @@ struct NotchRootView: View {
                 }
                 .onExitCommand { vm.close() }
                 .contextMenu {
+                    Button("Check for Updates…") {
+                        NotificationCenter.default.post(name: .notchcraftOpenSettings, object: nil)
+                        NotificationCenter.default.post(name: .notchcraftShowPane, object: SettingsPane.about.rawValue)
+                        vm.services.updater.check()
+                    }
                     Button("Edit Widgets") {
                         vm.isPinned = true
                         withAnimation(.spring(duration: 0.35, bounce: 0.3)) { vm.tab = .home; vm.isEditingWidgets = true }

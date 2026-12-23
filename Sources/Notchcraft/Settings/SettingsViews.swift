@@ -25,6 +25,7 @@ final class SettingsWindowController {
                 .environmentObject(services.focus)
                 .environmentObject(services.launch)
                 .environmentObject(services.media)
+                .environmentObject(services.updater)
             let controller = NSHostingController(rootView: root)
             let window = NSWindow(contentViewController: controller)
             window.title = "\(AppInfo.name) Settings"
@@ -457,6 +458,7 @@ struct NotchPane: View {
                 Text("On a MacBook Pro with Apple's own Dynamic Island, macOS shows calls, music and timers itself. Turn this on and Notchcraft stops drawing a second island: it keeps the panels, shelf, widgets and agent requests for when you hover or click.")
             }
             Section {
+                Toggle(isOn: $settings.lockScreenNotch) { IconRow(title: "Padlock in the notch when you lock", symbol: "lock.fill", tint: .gray) }
                 Toggle(isOn: $settings.lockScreenWidgets) { IconRow(title: "Show widgets on the Lock Screen", symbol: "lock.rectangle.stack.fill", tint: .indigo) }
                 Picker("Place them", selection: $settings.lockScreenWidgetsAtTop) {
                     Text("Above your picture").tag(false)
@@ -1070,6 +1072,8 @@ struct LauncherPane: View {
 // MARK: - About
 
 struct AboutPane: View {
+    @EnvironmentObject private var updater: Updater
+
     var body: some View {
         VStack(spacing: 12) {
             Image(nsImage: NSApp.applicationIconImage)
@@ -1087,8 +1091,42 @@ struct AboutPane: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.tertiary)
                 .frame(maxWidth: 380)
+            updateBox
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding()
+    }
+
+    /// Updates in place, like a regular app: settings and permissions stay.
+    private var updateBox: some View {
+        VStack(spacing: 8) {
+            switch updater.state {
+            case .idle, .upToDate:
+                Label(updater.state == .upToDate ? "Notchcraft is up to date" : "Updates install in place", systemImage: "checkmark.seal.fill")
+                    .foregroundStyle(.secondary)
+                Button("Check for Updates") { updater.check() }
+            case .checking:
+                ProgressView().controlSize(.small)
+                Text("Checking…").foregroundStyle(.secondary)
+            case .available(let commit):
+                Label("A new version is ready (\(commit.prefix(7)))", systemImage: "arrow.down.circle.fill")
+                Button("Update Now") { updater.update() }.buttonStyle(.borderedProminent)
+                Text("It builds on this Mac in about a minute, then Notchcraft reopens. Your settings and permissions stay.")
+                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 360)
+            case .updating:
+                ProgressView().controlSize(.small)
+                Text("Updating… you can keep working; Notchcraft reopens when it's done.").foregroundStyle(.secondary)
+            case .failed(let reason):
+                Label(reason, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Button("Try Again") { updater.check() }
+            }
+            if let commit = updater.currentCommit {
+                Text("Build \(commit.prefix(7))").font(.caption2).foregroundStyle(.tertiary)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: 400)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.05)))
+        .padding(.top, 8)
     }
 }

@@ -211,6 +211,7 @@ final class SettingsStore: ObservableObject {
         static let appNotifications = "appNotifications"
         static let mutedNotificationApps = "mutedNotificationApps"
         static let profiles = "profiles"
+        static let lockScreenNotch = "lockScreenNotch"
         static let cursorUsage = "cursorUsage"
         static let lockScreenWidgets = "lockScreenWidgets"
         static let lockScreenWidgetsAtTop = "lockScreenWidgetsAtTop"
@@ -322,6 +323,7 @@ final class SettingsStore: ObservableObject {
     @Published var lockScreenWidgets: Bool { didSet { defaults.set(lockScreenWidgets, forKey: Key.lockScreenWidgets) } }
     @Published var lockScreenWidgetsAtTop: Bool { didSet { defaults.set(lockScreenWidgetsAtTop, forKey: Key.lockScreenWidgetsAtTop) } }
     @Published var cursorUsage: Bool { didSet { defaults.set(cursorUsage, forKey: Key.cursorUsage) } }
+    @Published var lockScreenNotch: Bool { didSet { defaults.set(lockScreenNotch, forKey: Key.lockScreenNotch) } }
     @Published var activeProfile: String? { didSet { defaults.set(activeProfile, forKey: "activeProfile") } }
     @Published var lyricsEnabled: Bool { didSet { defaults.set(lyricsEnabled, forKey: Key.lyricsEnabled) } }
     @Published var waveUsesArtworkColor: Bool { didSet { defaults.set(waveUsesArtworkColor, forKey: Key.waveUsesArtworkColor) } }
@@ -412,7 +414,8 @@ final class SettingsStore: ObservableObject {
             Key.prompterSize: 20,
             Key.appNotifications: true,
             Key.cursorUsage: true,
-            Key.lockScreenWidgets: false,
+            Key.lockScreenWidgets: true,
+            Key.lockScreenNotch: true,
             Key.lockScreenWidgetsAtTop: false,
             Key.lyricsEnabled: true,
             Key.waveUsesArtworkColor: true,
@@ -518,6 +521,11 @@ final class SettingsStore: ObservableObject {
         downloadActivity = d.bool(forKey: Key.downloadActivity)
         // Rounder corners by default from v4: an untouched 16 pt (the old default) moves up to 22 pt.
         // v6 matches NotchNook's measured shape: 12 pt flare at the top of the open notch, and paused music stays.
+        // v8: Lock Screen widgets on by default, now that they're part of the product.
+        if !d.bool(forKey: "lockScreen.v8") {
+            d.set(true, forKey: Key.lockScreenWidgets)
+            d.set(true, forKey: "lockScreen.v8")
+        }
         if !d.bool(forKey: "notchShape.v7") {
             d.set(20.0, forKey: Key.cornerRadius)
             d.set(true, forKey: "notchShape.v7")
@@ -554,6 +562,7 @@ final class SettingsStore: ObservableObject {
         mutedNotificationApps = d.stringArray(forKey: Key.mutedNotificationApps) ?? []
         profiles = d.data(forKey: Key.profiles).flatMap { try? JSONDecoder().decode([NotchProfile].self, from: $0) } ?? []
         activeProfile = d.string(forKey: "activeProfile")
+        lockScreenNotch = d.bool(forKey: Key.lockScreenNotch)
         cursorUsage = d.bool(forKey: Key.cursorUsage)
         lockScreenWidgets = d.bool(forKey: Key.lockScreenWidgets)
         lockScreenWidgetsAtTop = d.bool(forKey: Key.lockScreenWidgetsAtTop)

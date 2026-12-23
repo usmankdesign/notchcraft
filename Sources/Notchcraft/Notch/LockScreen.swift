@@ -11,6 +11,8 @@ import SwiftUI
 final class LockScreenController {
     private let services: Services
     private var panel: NSPanel?
+    private var lockPanel: NSPanel?
+    private let lockState = LockState()
     private var observers: [NSObjectProtocol] = []
 
     init(services: Services) {
@@ -37,8 +39,32 @@ final class LockScreenController {
     }
 
     private func locked() {
+        showLockNotch()
         guard services.settings.lockScreenWidgets else { return }
         show()
+    }
+
+    /// The notch on the Lock Screen: a padlock, like the iPhone's Dynamic Island while it's locked.
+    private func showLockNotch() {
+        guard services.settings.lockScreenNotch, let screen = NSScreen.screens.first else { return }
+        let geometry = NotchGeometry(screen: screen)
+        let size = CGSize(width: geometry.closedSize.width + NotchGeometry.closedTopRadius * 2 + 2 * 44, height: geometry.closedSize.height + 6)
+        let rect = CGRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height, width: size.width, height: size.height)
+        let panel = lockPanel ?? NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.setFrame(rect, display: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.ignoresMouseEvents = true
+        panel.level = .screenSaver
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        lockState.unlocked = false
+        lockState.shown = false
+        panel.contentView = NSHostingView(rootView: LockNotchView(state: lockState, cameraWidth: geometry.closedSize.width))
+        panel.orderFrontRegardless()
+        lockPanel = panel
+        SkyLight.shared.moveToLockScreenSpace(panel)
+        withAnimation(.spring(duration: 0.5, bounce: 0.34)) { lockState.shown = true }
     }
 
     private func show() {
@@ -71,6 +97,15 @@ final class LockScreenController {
 
     private func unlocked() {
         panel?.orderOut(nil)
+        guard let lockPanel, lockPanel.isVisible else { return }
+        // The padlock springs open, then the island folds back into the notch.
+        withAnimation(.spring(duration: 0.4, bounce: 0.4)) { lockState.unlocked = true }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(650))
+            withAnimation(.spring(duration: 0.4, bounce: 0.2)) { self?.lockState.shown = false }
+            try? await Task.sleep(for: .milliseconds(420))
+            self?.lockPanel?.orderOut(nil)
+        }
     }
 }
 
@@ -170,5 +205,38 @@ struct LockScreenWidgets: View {
             Image(systemName: symbol).font(.system(size: size, weight: .semibold)).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+@MainActor
+final class LockState: ObservableObject {
+    @Published var shown = false
+    @Published var unlocked = false
+}
+
+/// The island on the Lock Screen: the notch grows out to the sides with a padlock on the left,
+/// which opens when you unlock.
+struct LockNotchView: View {
+    @ObservedObject var state: LockState
+    let cameraWidth: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = state.shown ? proxy.size.width : cameraWidth + NotchGeometry.closedTopRadius * 2
+            ZStack(alignment: .leading) {
+                NotchShape(topRadius: NotchGeometry.closedTopRadius, bottomRadius: NotchGeometry.closedBottomRadius)
+                    .fill(Color.black)
+                Image(systemName: state.unlocked ? "lock.open.fill" : "lock.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .contentTransition(.symbolEffect(.replace))
+                    .padding(.leading, NotchGeometry.closedTopRadius + 12)
+                    .opacity(state.shown ? 1 : 0)
+                    .scaleEffect(state.shown ? 1 : 0.5)
+            }
+            .frame(width: width, height: proxy.size.height)
+            .frame(maxWidth: .infinity)
+        }
     }
 }

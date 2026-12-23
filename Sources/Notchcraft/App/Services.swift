@@ -29,6 +29,7 @@ final class Services {
     let aiUsage = AIUsage()
     let lyrics: LyricsService
     let dictation = Dictation()
+    let updater = Updater()
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -159,6 +160,11 @@ final class Services {
             .sink { [weak self] track, _ in self?.lyrics.update(for: track) }
             .store(in: &cancellables)
 
+        updater.onAvailable = { _ in
+            notices.show("Update available", detail: "Click to update Notchcraft in place", symbol: "arrow.down.circle.fill",
+                          tint: .blue, style: .banner, appURL: URL(string: "notchcraft://update"), seconds: 8)
+        }
+        updater.start()
         aiUsage.cursorAllowed = { [weak settings] in settings?.cursorUsage ?? false }
         settings.$homeWidgets
             .map { $0.contains(.aiUsage) }
