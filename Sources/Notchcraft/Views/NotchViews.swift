@@ -234,6 +234,11 @@ struct ClosedNotchView: View {
     @EnvironmentObject private var events: SystemEvents
     @EnvironmentObject private var activities: ActivityCenter
 
+    /// Each side's fixed width, so neither side's content can push the other off centre.
+    private var wingWidth: CGFloat {
+        max(0, (vm.closedSize.width - NotchGeometry.closedTopRadius * 2 - vm.baseSize.width) / 2)
+    }
+
     var body: some View {
         let base = vm.baseSize
         VStack(spacing: 0) {
@@ -243,7 +248,7 @@ struct ClosedNotchView: View {
                 leading
                     .lineLimit(1)
                     .fixedSize()
-                    .frame(maxWidth: .infinity, alignment: .center)
+                    .frame(width: wingWidth, alignment: .center)
                 Color.clear.frame(width: base.width)
                 HStack(spacing: 6) {
                     trailing
@@ -251,7 +256,7 @@ struct ClosedNotchView: View {
                         .fixedSize()
                     if vm.showsPrivacyDots { privacyDots }
                 }
-                .frame(maxWidth: .infinity, alignment: .center)
+                .frame(width: wingWidth, alignment: .center)
             }
             // On the wave hover the row grows with the notch, so the artwork and play/pause stay centred.
             .frame(height: base.height + (vm.isHoveringMediaControl ? NotchViewModel.waveHoverExtraHeight : 0))
@@ -402,7 +407,9 @@ struct ClosedNotchView: View {
         case .app(let activity):
             AppActivityTrailing(activity: activity, now: activities.tick)
         case .lowBattery(let level):
-            BatteryShape(level: level, charging: false).scaleEffect(0.6)
+            BatteryShape(level: level, charging: false)
+                .scaleEffect(0.6)
+                .frame(width: 26, height: 13)
         }
     }
 
