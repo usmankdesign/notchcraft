@@ -84,7 +84,7 @@ final class LockScreenController {
         let geometry = NotchGeometry(screen: screen)
         lockState.cameraWidth = geometry.closedSize.width
         lockState.height = geometry.closedSize.height
-        let lockSize = CGSize(width: geometry.closedSize.width + NotchGeometry.closedTopRadius * 2 + 2 * 46, height: geometry.closedSize.height + 4)
+        let lockSize = CGSize(width: geometry.closedSize.width + NotchGeometry.closedTopRadius * 2 + 2 * 78, height: geometry.closedSize.height + 4)
         lockPanel?.setFrame(CGRect(x: screen.frame.midX - lockSize.width / 2, y: screen.frame.maxY - lockSize.height, width: lockSize.width, height: lockSize.height), display: true)
 
         let size = CGSize(width: 460, height: 96)
@@ -127,7 +127,7 @@ final class LockScreenController {
         // The padlock springs open, then the island folds back into the notch.
         withAnimation(.spring(duration: 0.4, bounce: 0.4)) { lockState.unlocked = true }
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(700))
+            try? await Task.sleep(for: .milliseconds(1100))
             withAnimation(.spring(duration: 0.45, bounce: 0.22)) { self?.lockState.shown = false }
             try? await Task.sleep(for: .milliseconds(480))
             if self?.lockState.shown == false { self?.lockState.visible = false }
@@ -264,6 +264,17 @@ struct LockNotchView: View {
                     .padding(.leading, NotchGeometry.closedTopRadius + 13)
                     .opacity(state.shown ? 1 : 0)
                     .scaleEffect(state.shown ? 1 : 0.5)
+                // The word sits right of the camera, the same distance from the right edge as the padlock is from the left.
+                Text(state.unlocked ? "Unlocked" : "Locked")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .contentTransition(.interpolate)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.trailing, NotchGeometry.closedTopRadius + 13)
+                    .opacity(state.shown ? 1 : 0)
+                    .scaleEffect(state.shown ? 1 : 0.5, anchor: .trailing)
             }
             .frame(width: state.shown ? proxy.size.width : closed, height: proxy.size.height)
             .frame(maxWidth: .infinity)
