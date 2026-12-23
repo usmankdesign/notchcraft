@@ -936,7 +936,8 @@ struct SpinningDeviceGlyph: View {
             // AirPods turn in real 3D, like the iPhone's Dynamic Island.
             // Nearly the notch's full height, as on the iPhone.
             AirPods3DView(kind: kind)
-                .frame(width: 38, height: 38)
+                .frame(width: 34, height: 34)
+                .offset(y: 1)
                 .frame(width: 28, height: 26)
         } else {
             flatTurn
