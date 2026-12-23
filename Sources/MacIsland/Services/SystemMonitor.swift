@@ -10,7 +10,7 @@ import IOKit.ps
 /// DisplayServices, when that framework is available. Battery state comes from IOKit power sources.
 @MainActor
 final class SystemMonitor: ObservableObject {
-    enum HUDKind: String { case volume, brightness }
+    enum HUDKind: String { case volume, brightness, ringer }
 
     struct HUD: Equatable {
         let kind: HUDKind
@@ -82,6 +82,7 @@ final class SystemMonitor: ObservableObject {
         switch kind {
         case .volume: guard settings.volumeHUDEnabled else { return }
         case .brightness: guard settings.brightnessHUDEnabled else { return }
+        case .ringer: guard settings.volumeHUDEnabled else { return }
         }
         hud = HUD(kind: kind, level: min(1, max(0, level)), muted: muted, id: UUID())
         hudTask?.cancel()
@@ -148,10 +149,13 @@ final class SystemMonitor: ObservableObject {
 
     private func volumeChanged(_ device: AudioDeviceID) {
         guard device == outputDevice, let reading = readVolume(device) else { return }
-        let changed = abs(reading.level - volume) > 0.001 || reading.muted != isMuted
+        let muteChanged = reading.muted != isMuted
+        let changed = abs(reading.level - volume) > 0.001 || muteChanged
         volume = reading.level
         isMuted = reading.muted
-        if changed { showHUD(.volume, level: reading.level, muted: reading.muted) }
+        // Muting or unmuting reads like the iPhone's switch: a bell and "Silent" or "Ring".
+        if muteChanged { showHUD(.ringer, level: reading.level, muted: reading.muted) }
+        else if changed { showHUD(.volume, level: reading.level, muted: reading.muted) }
     }
 
     // MARK: Brightness

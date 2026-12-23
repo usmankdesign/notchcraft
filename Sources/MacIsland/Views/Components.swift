@@ -6,6 +6,8 @@ enum Theme {
     static var accent: Color { Color(nsColor: .controlAccentColor) }
     static let mint = Color(nsColor: .systemGreen)
     static let red = Color(nsColor: .systemRed)
+    /// The iPhone's Silent-mode orange-red.
+    static let silent = Color(red: 1.0, green: 0.30, blue: 0.20)
     static let blue = Color(nsColor: .systemBlue)
     static let yellow = Color(nsColor: .systemYellow)
     static let orange = Color(nsColor: .systemOrange)

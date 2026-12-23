@@ -311,7 +311,8 @@ struct ClosedNotchView: View {
         case .hud(let hud):
             Image(systemName: hudSymbol(hud))
                 .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(hud.kind == .brightness ? Color(white: 0.95) : .white)
+                .foregroundStyle(hud.kind == .ringer && hud.muted ? Theme.silent : (hud.kind == .brightness ? Color(white: 0.95) : .white))
+                .symbolEffect(.bounce, value: hud.id)
                 .frame(width: 18)
         case .notice(let notice):
             Image(systemName: notice.symbol)
@@ -357,7 +358,14 @@ struct ClosedNotchView: View {
         case .none:
             EmptyView()
         case .hud(let hud):
-            HUDBar(level: hud.muted ? 0 : hud.level, kind: hud.kind)
+            if hud.kind == .ringer {
+                Text(hud.muted ? "Silent" : "Ring")
+                    .fontWeight(.semibold)
+                    .foregroundStyle(hud.muted ? Theme.silent : .white)
+                    .contentTransition(.interpolate)
+            } else {
+                HUDBar(level: hud.muted ? 0 : hud.level, kind: hud.kind)
+            }
         case .notice(let notice):
             Text(notice.title)
                 .lineLimit(1)
@@ -427,6 +435,8 @@ struct ClosedNotchView: View {
         switch hud.kind {
         case .brightness:
             return hud.level < 0.33 ? "sun.min.fill" : "sun.max.fill"
+        case .ringer:
+            return hud.muted ? "bell.slash.fill" : "bell.fill"
         case .volume:
             if hud.muted || hud.level <= 0.001 { return "speaker.slash.fill" }
             if hud.level < 0.33 { return "speaker.wave.1.fill" }
@@ -438,7 +448,7 @@ struct ClosedNotchView: View {
     private var accessibilityText: String {
         switch activity {
         case .none: "MacIsland"
-        case .hud(let hud): "\(hud.kind == .volume ? "Volume" : "Brightness") \(Int(hud.level * 100)) percent"
+        case .hud(let hud): hud.kind == .ringer ? (hud.muted ? "Silent" : "Ring") : "\(hud.kind == .volume ? "Volume" : "Brightness") \(Int(hud.level * 100)) percent"
         case .notice(let notice): notice.title
         case .banner(let notice): [notice.title, notice.detail].compactMap { $0 }.joined(separator: ", ")
         case .drop: "Drop files to add them to the shelf"

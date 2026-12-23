@@ -280,6 +280,8 @@ final class NotchViewModel: ObservableObject {
         let inset: CGFloat = 20
         switch activity {
         case .none, .banner: return 0
+        case .hud(let hud) where hud.kind == .ringer:
+            return max(18, Self.width(hud.muted ? "Silent" : "Ring")) + inset
         case .hud: return 58 + 7 + 22 + inset
         case .drop: return Self.width("Drop") + inset
         case .media: return 24 + inset
