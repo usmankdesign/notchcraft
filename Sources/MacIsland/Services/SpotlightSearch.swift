@@ -148,12 +148,12 @@ final class SpotlightSearch: ObservableObject {
         if let scope {
             query.searchScopes = [scope.url]
         } else {
-            query.searchScopes = [
-                NSMetadataQueryUserHomeScope,
+            // Folders have to be file URLs: plain paths make NSMetadataQuery throw.
+            query.searchScopes = [NSMetadataQueryUserHomeScope as Any] + [
                 "/Applications",
                 "/System/Applications",
                 "/System/Library/CoreServices/Applications",
-            ]
+            ].map { URL(fileURLWithPath: $0, isDirectory: true) as Any }
         }
         query.sortDescriptors = [NSSortDescriptor(key: NSMetadataItemFSContentChangeDateKey, ascending: false)]
         query.notificationBatchingInterval = 0.15
