@@ -20,10 +20,12 @@ enum LiveActivity: Equatable {
     case app(AppActivity)
     /// Battery at 20% or below and not charging: the level beside the camera, like iPhone's low-battery state.
     case lowBattery(Int)
+    /// Someone nearby is sending something by AirDrop: who, what, and Decline or Accept.
+    case airdrop(AirDropRequests.Request)
 
     var isAlert: Bool {
         switch self {
-        case .hud, .notice, .banner, .drop: true
+        case .hud, .notice, .banner, .drop, .airdrop: true
         default: false
         }
     }
@@ -35,6 +37,7 @@ enum LiveActivity: Equatable {
         case .hud: 92
         case .notice: 132
         case .banner: 150
+        case .airdrop: 0
         case .drop: 72
         case .timer, .focus: 48
         case .app(let activity): activity.startedAt != nil || activity.endsAt != nil ? 54 : 46
@@ -69,6 +72,8 @@ final class NotchViewModel: ObservableObject {
 
     static let bubbleGap: CGFloat = 7
     static let bannerExtraHeight: CGFloat = 52
+    static let airDropExtraHeight: CGFloat = 104
+    static let airDropWidth: CGFloat = 430
     static let peekExtraHeight: CGFloat = 15
     static let waveHoverExtraHeight: CGFloat = 8
     /// The spring for switching panels: quick, with a little overshoot, like NotchNook's.
@@ -97,6 +102,7 @@ final class NotchViewModel: ObservableObject {
     // MARK: Activities
 
     private var alert: LiveActivity? {
+        if let request = services.airDrop.request { return .airdrop(request) }
         if let hud = services.system.hud { return .hud(hud) }
         if let notice = services.notices.current {
             return notice.style == .banner ? .banner(notice) : .notice(notice)
@@ -178,6 +184,11 @@ final class NotchViewModel: ObservableObject {
         if showsPrivacyDots { wing = wing == 0 ? 22 : wing + 20 }
         var height = base.height + swell * 3
         if case .banner = activity { height = base.height + Self.bannerExtraHeight }
+        if case .airdrop = activity {
+            // A card like the Dynamic Island's AirDrop request: wide enough for the name and both buttons.
+            height = base.height + Self.airDropExtraHeight
+            wing = max(wing, (Self.airDropWidth - base.width - NotchGeometry.closedTopRadius * 2) / 2)
+        }
         // Hovering music peeks the song's name under the camera and grows the notch in both
         // directions, as NotchNook does, before it opens.
         var extraWidth: CGFloat = swell * 14
@@ -222,6 +233,13 @@ final class NotchViewModel: ObservableObject {
         closeHandler?()
     }
 
+    var searchHandler: (() -> Void)?
+
+    /// Spotlight in the notch: the field takes the top row and results fill the panel.
+    func openSearch() {
+        searchHandler?()
+    }
+
     func togglePin() {
         isPinned.toggle()
         pinnedByAgent = false
@@ -250,6 +268,7 @@ final class NotchViewModel: ObservableObject {
         case .agent: open(tab: .agent)
         case .focus, .timer: open(tab: .timers)
         case .meeting: open(tab: .calendar)
+        case .airdrop: break
         case .app(let activity):
             if let url = activity.url {
                 NSWorkspace.shared.open(url)
@@ -279,7 +298,7 @@ final class NotchViewModel: ObservableObject {
         // Equal space on both sides of each wing's content: 10 pt to the outer edge and 10 pt to the camera.
         let inset: CGFloat = 20
         switch activity {
-        case .none, .banner: return 0
+        case .none, .banner, .airdrop: return 0
         case .hud(let hud) where hud.kind == .ringer:
             return max(18, Self.width(hud.muted ? "Silent" : "Ring")) + inset
         case .hud: return 58 + 7 + 22 + inset

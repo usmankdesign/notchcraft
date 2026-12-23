@@ -3,7 +3,7 @@ import Foundation
 import ServiceManagement
 
 enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
-    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts, prompter, commands
+    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts, prompter, commands, search
 
     var id: String { rawValue }
 
@@ -25,6 +25,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .shortcuts: "Shortcuts"
         case .prompter: "Prompter"
         case .commands: "Commands"
+        case .search: "Search"
         }
     }
 
@@ -46,6 +47,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .shortcuts: "square.2.layers.3d.fill"
         case .prompter: "text.alignleft"
         case .commands: "command"
+        case .search: "magnifyingglass"
         }
     }
 
@@ -59,8 +61,17 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .clipboard, .prompter, .agent: 560
         case .calendar: 660
         case .translate, .commands: 660
+        case .search: 760
         }
     }
+
+    /// Search is taller than the other panels, to list results like Spotlight.
+    var preferredHeight: CGFloat? {
+        self == .search ? 430 : nil
+    }
+
+    /// Search opens from its shortcut or the magnifying glass, not as a tab in the row.
+    static var choosable: [NotchTab] { allCases.filter { $0 != .search } }
 
     static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .commands, .toggles, .system, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
     /// Tabs added after the first release, shown once to people who already set up their tab order.
@@ -238,6 +249,7 @@ final class SettingsStore: ObservableObject {
         static let bluetoothActivity = "bluetoothActivity"
         static let displayActivity = "displayActivity"
         static let unlockActivity = "unlockActivity"
+        static let airDropRequests = "airDropRequests"
         static let externalActivities = "externalActivities"
         static let hideMenuBarWhileOpen = "hideMenuBarWhileOpen"
         static let artworkGlow = "artworkGlow"
@@ -348,6 +360,7 @@ final class SettingsStore: ObservableObject {
     @Published var bluetoothActivity: Bool { didSet { defaults.set(bluetoothActivity, forKey: Key.bluetoothActivity) } }
     @Published var displayActivity: Bool { didSet { defaults.set(displayActivity, forKey: Key.displayActivity) } }
     @Published var unlockActivity: Bool { didSet { defaults.set(unlockActivity, forKey: Key.unlockActivity) } }
+    @Published var airDropRequests: Bool { didSet { defaults.set(airDropRequests, forKey: Key.airDropRequests) } }
     @Published var externalActivities: Bool { didSet { defaults.set(externalActivities, forKey: Key.externalActivities) } }
     @Published var hideMenuBarWhileOpen: Bool { didSet { defaults.set(hideMenuBarWhileOpen, forKey: Key.hideMenuBarWhileOpen) } }
     @Published var artworkGlow: Bool { didSet { defaults.set(artworkGlow, forKey: Key.artworkGlow) } }
@@ -440,6 +453,7 @@ final class SettingsStore: ObservableObject {
             Key.bluetoothActivity: true,
             Key.displayActivity: true,
             Key.unlockActivity: true,
+            Key.airDropRequests: true,
             Key.externalActivities: true,
             Key.hideMenuBarWhileOpen: true,
             Key.artworkGlow: true,
@@ -589,6 +603,7 @@ final class SettingsStore: ObservableObject {
         bluetoothActivity = d.bool(forKey: Key.bluetoothActivity)
         displayActivity = d.bool(forKey: Key.displayActivity)
         unlockActivity = d.bool(forKey: Key.unlockActivity)
+        airDropRequests = d.bool(forKey: Key.airDropRequests)
         externalActivities = d.bool(forKey: Key.externalActivities)
         hideMenuBarWhileOpen = d.bool(forKey: Key.hideMenuBarWhileOpen)
         artworkGlow = d.bool(forKey: Key.artworkGlow)

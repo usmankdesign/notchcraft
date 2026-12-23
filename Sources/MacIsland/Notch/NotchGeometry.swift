@@ -58,14 +58,15 @@ struct NotchGeometry: Equatable {
         let content = tab.map { min(full, $0.preferredWidth * scale) } ?? full
         return CGSize(
             width: (min(content, screenFrame.width - 40)).rounded() + Self.openSideInset * 2,
-            height: max((Self.openContentHeight * scale).rounded(), closedSize.height + 176)
+            height: max(((tab?.preferredHeight ?? Self.openContentHeight) * scale).rounded(), closedSize.height + 176)
         )
     }
 
     /// The panel is sized for the largest open notch plus room for its shadow.
     var windowSize: CGSize {
         let largest = openSize(scale: NotchSize.large.scale)
-        return CGSize(width: largest.width + 80, height: largest.height + 50)
+        let tallest = openSize(scale: NotchSize.large.scale, tab: .search)
+        return CGSize(width: largest.width + 80, height: max(largest.height, tallest.height) + 50)
     }
 
     /// A rect of the given size, centred horizontally and touching the top edge of the screen.

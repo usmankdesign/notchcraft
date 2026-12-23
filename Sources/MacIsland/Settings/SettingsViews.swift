@@ -558,6 +558,7 @@ struct ActivitiesPane: View {
                 Toggle(isOn: $settings.deviceBatteryAlerts) { IconRow(title: "Low battery on AirPods, mice and keyboards", symbol: "battery.25percent", tint: .red) }
                 Toggle(isOn: $settings.externalActivities) { IconRow(title: "Activities from other apps and scripts", symbol: "bolt.fill", tint: .orange) }
                 Toggle(isOn: $settings.airdropActivity) { IconRow(title: "Files arriving by AirDrop", symbol: "airplayaudio", tint: .blue) }
+                Toggle(isOn: $settings.airDropRequests) { IconRow(title: "Accept or decline AirDrop in the notch", symbol: "dot.radiowaves.up.forward", tint: .blue) }
                 Toggle(isOn: $settings.screenRecordingActivity) { IconRow(title: "Screen recording, with a running clock", symbol: "record.circle.fill", tint: .red) }
             } header: {
                 Text("Other apps")
@@ -664,7 +665,7 @@ struct PanelsPane: View {
                     HStack {
                         Text(rule.appName).frame(width: 170, alignment: .leading)
                         Picker("Panel for \(rule.appName)", selection: $rule.tab) {
-                            ForEach(NotchTab.allCases) { tab in Text(tab.title).tag(tab) }
+                            ForEach(NotchTab.choosable) { tab in Text(tab.title).tag(tab) }
                         }
                         .labelsHidden()
                         Spacer()
@@ -688,7 +689,7 @@ struct PanelsPane: View {
     }
 
     private var orderedTabs: [NotchTab] {
-        settings.tabs + NotchTab.allCases.filter { !settings.tabs.contains($0) }
+        settings.tabs + NotchTab.choosable.filter { !settings.tabs.contains($0) }
     }
 
     private var orderedWidgets: [HomeWidget] {

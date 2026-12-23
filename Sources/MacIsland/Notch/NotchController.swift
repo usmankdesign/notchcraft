@@ -86,6 +86,7 @@ final class NotchController {
     private var openTask: Task<Void, Never>?
     private var closeTask: Task<Void, Never>?
     private var scrollMonitor: Any?
+    private var resignObserver: NSObjectProtocol?
     private var swipeAccumulator: CGFloat = 0
     private var swipeConsumed = false
 
@@ -107,6 +108,15 @@ final class NotchController {
 
         vm.openHandler = { [weak self] tab in self?.open(tab: tab) }
         vm.closeHandler = { [weak self] in self?.close() }
+        vm.searchHandler = { [weak self] in self?.openSearch() }
+
+        // Clicking away from search closes it, as Spotlight does.
+        resignObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.vm.isOpen, self.vm.tab == .search else { return }
+                self.close()
+            }
+        }
 
         // Two-finger swipes left and right on the open notch move between panels.
         scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
@@ -123,7 +133,7 @@ final class NotchController {
 
     private func handleSwipe(dx: CGFloat, dy: CGFloat, phase: NSEvent.Phase, precise: Bool) -> Bool {
         guard vm.isOpen, precise, services.settings.swipeBetweenTabs,
-              vm.tab != .shelf, vm.tab != .clipboard, vm.tab != .notes,
+              vm.tab != .shelf, vm.tab != .clipboard, vm.tab != .notes, vm.tab != .search,
               hitRect().contains(NSEvent.mouseLocation)
         else { return false }
         if phase.contains(.began) {
@@ -176,6 +186,12 @@ final class NotchController {
             withAnimation(.spring(duration: 0.3, bounce: 0.38, blendDuration: 0.2)) { vm.isHoveringMediaControl = onWave }
         }
         if onWave {
+            openTask?.cancel()
+            openTask = nil
+            return
+        }
+        // An AirDrop request has its own buttons; hovering it mustn't open the notch over them.
+        if case .airdrop = vm.liveActivity, !vm.isOpen {
             openTask?.cancel()
             openTask = nil
             return
@@ -293,6 +309,16 @@ final class NotchController {
             try? await Task.sleep(for: .milliseconds(900))
             save(String(format: "%02d-%@", index + 1, tab.rawValue))
         }
+        services.search.reset()
+        open(tab: .search, pin: true)
+        services.search.query = "notch"
+        try? await Task.sleep(for: .milliseconds(1800))
+        save("90-search")
+        services.search.reset()
+        close()
+        services.airDrop.preview(seconds: 4)
+        try? await Task.sleep(for: .milliseconds(1200))
+        save("91-airdrop")
         vm.isPinned = wasPinned
         close()
     }
@@ -308,6 +334,17 @@ final class NotchController {
         }
         panel.ignoresMouseEvents = !hitRect().contains(NSEvent.mouseLocation)
         panel.giveUpKey()
+    }
+
+    /// Opens Spotlight in the notch, or closes it when it's already showing.
+    func openSearch() {
+        if vm.isOpen && vm.tab == .search {
+            close()
+            return
+        }
+        services.search.reset()
+        withAnimation(NotchViewModel.tabSpring) { open(tab: .search, pin: true) }
+        panel.makeKey()
     }
 
     func toggleFromKeyboard() {

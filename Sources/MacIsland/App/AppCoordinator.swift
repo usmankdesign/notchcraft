@@ -14,6 +14,7 @@ final class AppCoordinator {
     private lazy var settingsWindow = SettingsWindowController(services: services)
     private lazy var lockScreen = LockScreenController(services: services)
     private var hotKey: EventHotKeyRef?
+    private var searchHotKey: EventHotKeyRef?
     private var observers: [NSObjectProtocol] = []
     private var cancellables = Set<AnyCancellable>()
 
@@ -30,6 +31,13 @@ final class AppCoordinator {
 
         hotKey = HotKeyCenter.register(id: 1, keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey)) { [weak self] in
             self?.toggleFromHotKey()
+        }
+        // ⌘⇧Space: Spotlight in the notch.
+        searchHotKey = HotKeyCenter.register(id: 2, keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | shiftKey)) { [weak self] in
+            guard let self else { return }
+            let point = NSEvent.mouseLocation
+            let target = self.controllers.first(where: { $0.screen.frame.contains(point) }) ?? self.primary
+            target?.openSearch()
         }
         registerTabShortcuts()
         registerExtraShortcuts()
@@ -204,6 +212,11 @@ final class AppCoordinator {
             }
         case "update":
             services.updater.update()
+        case "airdrop-preview":
+            services.airDrop.preview()
+        case "search":
+            controllers.first?.openSearch()
+            if let q = fields["q"] as? String { services.search.query = q }
         case "snapshot":
             let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].appendingPathComponent("macisland-snapshots")
             if let controller = controllers.first {

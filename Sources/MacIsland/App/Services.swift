@@ -30,6 +30,8 @@ final class Services {
     let lyrics: LyricsService
     let dictation = Dictation()
     let updater = Updater()
+    let search = SpotlightSearch()
+    let airDrop: AirDropRequests
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -52,6 +54,7 @@ final class Services {
         activities = ActivityCenter(settings: settings)
         mirror = NotificationMirror(settings: settings)
         lyrics = LyricsService(settings: settings)
+        airDrop = AirDropRequests(settings: settings)
     }
 
     func start() {
@@ -63,6 +66,7 @@ final class Services {
         system.start()
         events.start()
         activities.start()
+        airDrop.start()
         clipboard.setEnabled(settings.clipboardEnabled)
         if settings.agentServerEnabled {
             agents.start(port: settings.agentPort)

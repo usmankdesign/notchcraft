@@ -32,6 +32,7 @@ struct NotchContainerView: View {
             .environmentObject(services.aiUsage)
             .environmentObject(services.lyrics)
             .environmentObject(services.dictation)
+            .environmentObject(services.airDrop)
     }
 }
 
@@ -47,6 +48,7 @@ struct NotchRootView: View {
     @EnvironmentObject private var system: SystemMonitor
     @EnvironmentObject private var notices: NoticeCenter
     @EnvironmentObject private var events: SystemEvents
+    @EnvironmentObject private var airDrop: AirDropRequests
 
     var body: some View {
         let size = vm.currentSize
@@ -149,6 +151,7 @@ struct NotchRootView: View {
 
     private var bottomRadius: CGFloat {
         if case .banner = vm.liveActivity { return 22 }
+        if case .airdrop = vm.liveActivity { return 30 }
         return NotchGeometry.closedBottomRadius
     }
 }
@@ -280,6 +283,12 @@ struct ClosedNotchView: View {
                     .offset(y: -2)
                     .transition(.blurReplace.combined(with: .opacity))
             }
+            if case .airdrop(let request) = activity {
+                AirDropCard(request: request)
+                    .padding(.horizontal, 14)
+                    .frame(height: NotchViewModel.airDropExtraHeight, alignment: .top)
+                    .transition(.blurReplace)
+            }
             if case .banner(let notice) = activity {
                 BannerContent(notice: notice)
                     .padding(.horizontal, NotchGeometry.closedTopRadius + 14)
@@ -320,6 +329,10 @@ struct ClosedNotchView: View {
                 .symbolEffect(.bounce, value: notice.id)
         case .banner:
             EmptyView()
+        case .airdrop:
+            Image(nsImage: AirDropRequests.airDropIcon)
+                .resizable()
+                .frame(width: 24, height: 24)
         case .drop:
             Image(systemName: "tray.and.arrow.down.fill").foregroundStyle(Theme.accent)
         case .agent:
@@ -371,7 +384,7 @@ struct ClosedNotchView: View {
                 .lineLimit(1)
                 .foregroundStyle(.white)
                 .frame(maxWidth: 118, alignment: .trailing)
-        case .banner:
+        case .banner, .airdrop:
             EmptyView()
         case .drop:
             Text("Drop").foregroundStyle(Theme.accent)
@@ -450,6 +463,7 @@ struct ClosedNotchView: View {
         case .none: "MacIsland"
         case .hud(let hud): hud.kind == .ringer ? (hud.muted ? "Silent" : "Ring") : "\(hud.kind == .volume ? "Volume" : "Brightness") \(Int(hud.level * 100)) percent"
         case .notice(let notice): notice.title
+        case .airdrop(let request): "AirDrop from \(request.sender)"
         case .banner(let notice): [notice.title, notice.detail].compactMap { $0 }.joined(separator: ", ")
         case .drop: "Drop files to add them to the shelf"
         case .agent(let count): "\(count) agent request waiting"
@@ -550,7 +564,11 @@ struct ExpandedNotchView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header
+            if vm.tab == .search {
+                SearchHeader(vm: vm, search: vm.services.search, sideWidth: sideWidth, cameraGap: cameraGap)
+            } else {
+                header
+            }
             content
                 .id(vm.tab)
                 .transition(AnyTransition.asymmetric(
@@ -569,9 +587,12 @@ struct ExpandedNotchView: View {
     /// Tabs sit to the left of the camera, status and controls to its right.
     /// Panels sit to the left of the camera. Any that don't fit go into a More menu on the right,
     /// next to pin and Settings, so every panel is always one click away.
+    private var cameraGap: CGFloat { vm.geometry.hasHardwareNotch ? vm.baseSize.width + 20 : 20 }
+    private var sideWidth: CGFloat { max(120, (vm.openSize.width - NotchGeometry.openSideInset * 2 - 36 - cameraGap) / 2) }
+
     private var header: some View {
-        let cameraGap = vm.geometry.hasHardwareNotch ? vm.baseSize.width + 20 : 20
-        let sideWidth = max(120, (vm.openSize.width - NotchGeometry.openSideInset * 2 - 36 - cameraGap) / 2)
+        let cameraGap = self.cameraGap
+        let sideWidth = self.sideWidth
         let slot: CGFloat = 34
         let fitting = max(1, Int(sideWidth / slot))
         let tabs = settings.tabs
@@ -620,6 +641,9 @@ struct ExpandedNotchView: View {
                         withAnimation(.spring(duration: 0.35, bounce: 0.3)) { vm.isEditingWidgets.toggle() }
                     }
                 }
+                IconButton(symbol: "magnifyingglass", label: "Search (⌘⇧Space)", size: 26) {
+                    vm.openSearch()
+                }
                 IconButton(
                     symbol: vm.isPinned ? "pin.fill" : "pin",
                     label: vm.isPinned ? "Unpin" : "Keep open",
@@ -662,6 +686,7 @@ struct ExpandedNotchView: View {
         case .shortcuts: ShortcutsPanel()
         case .prompter: PrompterPanel()
         case .commands: CommandsPanel(vm: vm)
+        case .search: SearchPanel(vm: vm, search: vm.services.search)
         }
     }
 }
@@ -837,5 +862,58 @@ struct MarqueeText: View {
         let cycle = Double(travel / speed) + pause
         let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
         return t < pause ? 0 : CGFloat(t - pause) * speed
+    }
+}
+
+/// The AirDrop request under the camera: who is sending, what it is, and Decline or Accept.
+/// The buttons press the system alert's own buttons, so macOS still does the transfer.
+struct AirDropCard: View {
+    let request: AirDropRequests.Request
+    @EnvironmentObject private var airDrop: AirDropRequests
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("AirDrop")
+                        .font(.system(size: 15, weight: .bold))
+                    Text("From \(request.sender)")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer(minLength: 8)
+                Image(nsImage: request.fileIcon)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 46, height: 52)
+                    .offset(y: -12)
+                    .help(request.summary)
+            }
+            .frame(height: 40)
+            HStack(spacing: 10) {
+                Button { airDrop.decline() } label: {
+                    Text("Decline")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                        .background(Capsule().fill(Color.white.opacity(0.2)))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PressableStyle())
+                Button { airDrop.accept() } label: {
+                    Text("Accept")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 36)
+                        .background(Capsule().fill(Color(red: 0.0, green: 0.36, blue: 0.85)))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PressableStyle())
+            }
+        }
+        .foregroundStyle(.white)
+        .accessibilityElement(children: .contain)
     }
 }
