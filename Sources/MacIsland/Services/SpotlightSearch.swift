@@ -145,16 +145,10 @@ final class SpotlightSearch: ObservableObject {
             NSPredicate(format: "%K LIKE[cd] %@", NSMetadataItemFSNameKey, "*\(word)*")
         }
         query.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-        if let scope {
-            query.searchScopes = [scope.url]
-        } else {
-            // Folders have to be file URLs: plain paths make NSMetadataQuery throw.
-            query.searchScopes = [NSMetadataQueryUserHomeScope as Any] + [
-                "/Applications",
-                "/System/Applications",
-                "/System/Library/CoreServices/Applications",
-            ].map { URL(fileURLWithPath: $0, isDirectory: true) as Any }
-        }
+        // The standard whole-Mac scope never throws; results outside your files and apps, or outside
+        // the folder you tabbed into, are filtered out in collect. (Folder scopes made
+        // NSMetadataQuery raise on this Mac.)
+        query.searchScopes = [NSMetadataQueryLocalComputerScope]
         query.sortDescriptors = [NSSortDescriptor(key: NSMetadataItemFSContentChangeDateKey, ascending: false)]
         query.notificationBatchingInterval = 0.15
 
@@ -180,9 +174,8 @@ final class SpotlightSearch: ObservableObject {
                   let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
                   let result = Self.result(for: URL(fileURLWithPath: path), item: item)
             else { continue }
-            // Hidden files, caches and app internals are noise in a quick search.
-            if path.contains("/.") || path.contains("/Library/") && !path.hasPrefix("/System/Library/CoreServices/Applications") { continue }
-            if path.contains(".app/") { continue }
+            guard Self.isWanted(path) else { continue }
+            if let folder = scope?.url.path, !path.hasPrefix(folder + "/") { continue }
             found.append(result)
         }
         if !query.isGathering { isSearching = false }
@@ -213,6 +206,21 @@ final class SpotlightSearch: ObservableObject {
         if let first = ranked.first, first.isApp { list.insert(first, at: 0) }
         rows = Array(list.prefix(40))
         if selection >= rows.count { selection = 0 }
+    }
+
+    private static let home = FileManager.default.homeDirectoryForCurrentUser.path
+
+    /// Your own files, your apps and external drives; not system files, caches or app internals.
+    private static func isWanted(_ path: String) -> Bool {
+        let allowed = path.hasPrefix(home + "/")
+            || path.hasPrefix("/Applications/")
+            || path.hasPrefix("/System/Applications/")
+            || path.hasPrefix("/System/Library/CoreServices/Applications/")
+            || path.hasPrefix("/Volumes/")
+        guard allowed else { return false }
+        if path.contains("/.") || path.contains(".app/") { return false }
+        if path.hasPrefix(home + "/Library/") { return false }
+        return true
     }
 
     private static func result(for url: URL, item: NSMetadataItem? = nil) -> Result? {
