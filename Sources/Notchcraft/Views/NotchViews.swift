@@ -238,11 +238,12 @@ struct ClosedNotchView: View {
         let base = vm.baseSize
         VStack(spacing: 0) {
             HStack(spacing: 0) {
+                // Each side's content sits centred between the notch's outer edge and the camera
+                // housing, like the Dynamic Island, rather than pinned to the outer edge.
                 leading
                     .lineLimit(1)
                     .fixedSize()
-                    .padding(.leading, 9)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .center)
                 Color.clear.frame(width: base.width)
                 HStack(spacing: 6) {
                     trailing
@@ -250,8 +251,7 @@ struct ClosedNotchView: View {
                         .fixedSize()
                     if vm.showsPrivacyDots { privacyDots }
                 }
-                .padding(.trailing, 9)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+                .frame(maxWidth: .infinity, alignment: .center)
             }
             // On the wave hover the row grows with the notch, so the artwork and play/pause stay centred.
             .frame(height: base.height + (vm.isHoveringMediaControl ? NotchViewModel.waveHoverExtraHeight : 0))

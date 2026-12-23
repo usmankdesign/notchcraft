@@ -276,7 +276,8 @@ final class NotchViewModel: ObservableObject {
     /// How far the closed notch has to reach on each side of the camera to fit what the activity
     /// shows, so a call clock, a countdown or a title never wraps or gets cut.
     func measuredWing(for activity: LiveActivity) -> CGFloat {
-        let inset: CGFloat = 9 + 6
+        // Equal space on both sides of each wing's content: 10 pt to the outer edge and 10 pt to the camera.
+        let inset: CGFloat = 20
         switch activity {
         case .none, .banner: return 0
         case .hud: return 58 + 7 + 22 + inset
