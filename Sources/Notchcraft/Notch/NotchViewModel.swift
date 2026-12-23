@@ -69,7 +69,8 @@ final class NotchViewModel: ObservableObject {
 
     static let bubbleGap: CGFloat = 7
     static let bannerExtraHeight: CGFloat = 52
-    static let peekExtraHeight: CGFloat = 24
+    static let peekExtraHeight: CGFloat = 15
+    static let waveHoverExtraHeight: CGFloat = 8
     /// The spring for switching panels: quick, with a little overshoot, like NotchNook's.
     static let tabSpring = Animation.spring(duration: 0.45, bounce: 0.24)
 
@@ -158,8 +159,9 @@ final class NotchViewModel: ObservableObject {
 
     var closedSize: CGSize {
         let base = baseSize
-        // Hovering the music wave grows the notch a touch more, to show a play/pause button there.
-        let swell: CGFloat = isHoveringMediaControl ? 0.5 : (isHovering ? 1 : 0)
+        // Hover growth measured from NotchNook: the wave adds 8 pt of height and 17 pt of width,
+        // the song's name peeking underneath adds 15 pt of height and the same width.
+        let swell: CGFloat = (isHoveringMediaControl || showsMediaPeek) ? 0 : (isHovering ? 1 : 0)
         let activity = liveActivity
         var wing = max(activity.wing, measuredWing(for: activity))
         // The green and orange privacy dots sit after the trailing content, so make room for them too.
@@ -168,12 +170,16 @@ final class NotchViewModel: ObservableObject {
         if case .banner = activity { height = base.height + Self.bannerExtraHeight }
         // Hovering music peeks the song's name under the camera and grows the notch in both
         // directions, as NotchNook does, before it opens.
-        if showsMediaPeek {
+        var extraWidth: CGFloat = swell * 14
+        if isHoveringMediaControl, case .media = activity {
+            height = base.height + Self.waveHoverExtraHeight
+            extraWidth = 17
+        } else if showsMediaPeek {
             height = base.height + Self.peekExtraHeight
-            wing = max(wing, 60)
+            extraWidth = 17
         }
         return CGSize(
-            width: base.width + NotchGeometry.closedTopRadius * 2 + wing * 2 + swell * 14,
+            width: base.width + NotchGeometry.closedTopRadius * 2 + wing * 2 + extraWidth,
             height: height
         )
     }

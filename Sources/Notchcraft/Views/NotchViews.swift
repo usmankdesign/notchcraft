@@ -247,14 +247,16 @@ struct ClosedNotchView: View {
                 .padding(.trailing, 9)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .frame(height: base.height)
+            // On the wave hover the row grows with the notch, so the artwork and play/pause stay centred.
+            .frame(height: base.height + (vm.isHoveringMediaControl ? NotchViewModel.waveHoverExtraHeight : 0))
 
             if vm.showsMediaPeek, let track = media.nowPlaying {
                 MarqueeText(text: track.artist.isEmpty ? track.title : "\(track.title) · \(track.artist)")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.72))
                     .padding(.horizontal, 12)
-                    .frame(height: NotchViewModel.peekExtraHeight - 4, alignment: .top)
+                    .frame(height: NotchViewModel.peekExtraHeight, alignment: .top)
+                    .offset(y: -2)
                     .transition(.blurReplace.combined(with: .opacity))
             }
             if case .banner(let notice) = activity {

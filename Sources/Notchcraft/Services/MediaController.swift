@@ -171,7 +171,20 @@ final class MediaController: ObservableObject {
         }
         if object["error"] != nil { return }
         if object["empty"] != nil {
-            if bridgeActive { clear() }
+            guard bridgeActive else { return }
+            // macOS drops the Now Playing info a little after a pause. While the app is still open,
+            // keep its song as paused, the way NotchNook and Control Center do; quitting it clears it.
+            if var track = nowPlaying,
+               NSRunningApplication.runningApplications(withBundleIdentifier: track.bundleID).isEmpty == false {
+                if track.isPlaying {
+                    positionAnchor = position()
+                    anchorDate = Date()
+                    track.isPlaying = false
+                    nowPlaying = track
+                }
+            } else {
+                clear()
+            }
             return
         }
         guard let title = object["title"] as? String else { return }
