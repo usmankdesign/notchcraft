@@ -935,11 +935,14 @@ struct SpinningDeviceGlyph: View {
         // Driven by the clock rather than a repeating animation, which would also loop the
         // glyph's position while the notch grows around it.
         TimelineView(.animation) { context in
-            let angle = context.date.timeIntervalSince(start).truncatingRemainder(dividingBy: 2.6) / 2.6 * 360
+            // A turn about the vertical axis: the width follows the cosine of the angle, and the
+            // glyph mirrors as its back comes round. Plain 2D, so it draws the same everywhere.
+            let phase = context.date.timeIntervalSince(start).truncatingRemainder(dividingBy: 2.6) / 2.6
+            let turn = cos(phase * 2 * .pi)
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(.white)
-                .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+                .foregroundStyle(Color(white: 0.72 + 0.28 * abs(turn)))
+                .scaleEffect(x: abs(turn) < 0.06 ? (turn < 0 ? -0.06 : 0.06) : turn, y: 1)
         }
         .frame(width: 22, height: 22)
     }
