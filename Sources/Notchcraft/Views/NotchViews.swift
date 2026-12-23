@@ -69,7 +69,7 @@ struct NotchRootView: View {
                 ZStack(alignment: .top) {
                     if vm.isOpen {
                         ExpandedNotchView(vm: vm)
-                            .padding(.horizontal, NotchGeometry.openTopRadius)
+                            .padding(.horizontal, NotchGeometry.openSideInset)
                             .transition(.blurReplace)
                     } else {
                         ClosedNotchView(vm: vm, activity: activity)
@@ -520,7 +520,7 @@ struct ExpandedNotchView: View {
     /// next to pin and Settings, so every panel is always one click away.
     private var header: some View {
         let cameraGap = vm.geometry.hasHardwareNotch ? vm.baseSize.width + 20 : 20
-        let sideWidth = max(120, (vm.openSize.width - NotchGeometry.openTopRadius * 2 - 36 - cameraGap) / 2)
+        let sideWidth = max(120, (vm.openSize.width - NotchGeometry.openSideInset * 2 - 36 - cameraGap) / 2)
         let slot: CGFloat = 34
         let fitting = max(1, Int(sideWidth / slot))
         let tabs = settings.tabs

@@ -21,6 +21,9 @@ struct NotchGeometry: Equatable {
     /// The same radius as the MacBook display's own rounded top corners, so the open notch's
     /// outer curves read as part of the screen's edge.
     static var openTopRadius: CGFloat { screenCornerRadius }
+    /// Space between the open notch's sides and its content: the flare plus a margin that matches the
+    /// bottom corners, so nothing runs into the curve however small the flare is set.
+    static var openSideInset: CGFloat { openTopRadius + 20 }
     static let closedBottomRadius: CGFloat = 10
     static let openBottomRadius: CGFloat = 32
     /// Extra width on each side of the camera when a live activity shows.
@@ -54,7 +57,7 @@ struct NotchGeometry: Equatable {
         let full = openContentWidth * scale
         let content = tab.map { min(full, $0.preferredWidth * scale) } ?? full
         return CGSize(
-            width: (min(content, screenFrame.width - 40)).rounded() + Self.openTopRadius * 2,
+            width: (min(content, screenFrame.width - 40)).rounded() + Self.openSideInset * 2,
             height: max((Self.openContentHeight * scale).rounded(), closedSize.height + 176)
         )
     }

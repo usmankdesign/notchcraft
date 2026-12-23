@@ -53,7 +53,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
     var preferredWidth: CGFloat {
         switch self {
         case .home, .launch, .shortcuts, .toggles, .system: 1180
-        case .media: 440
+        case .media: 470
         case .mirror, .timers: 480
         case .shelf, .notes: 520
         case .clipboard, .prompter, .agent: 560
