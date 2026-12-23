@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-    name: "Notchcraft",
+    name: "MacIsland",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Notchcraft", targets: ["Notchcraft"]),
+        .executable(name: "MacIsland", targets: ["MacIsland"]),
         // Loaded by /usr/bin/perl to read Now Playing from every app (see MediaRemoteBridge.m).
         .library(name: "MediaRemoteBridge", type: .dynamic, targets: ["MediaRemoteBridge"])
     ],
     targets: [
         .executableTarget(
-            name: "Notchcraft",
-            path: "Sources/Notchcraft",
+            name: "MacIsland",
+            path: "Sources/MacIsland",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("AVFoundation"),

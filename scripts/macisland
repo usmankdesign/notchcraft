@@ -1,0 +1,77 @@
+#!/bin/bash
+# macisland — put live activities in the notch from the terminal, scripts and build tools.
+#
+#   macisland start  <id> <title> [options]   start or update a live activity
+#   macisland update <id> <title> [options]   same as start
+#   macisland end    <id>                     end it
+#   macisland notify <title> [detail]         show a one-off banner
+#   macisland run    <title> -- <command...>  run a command with a live clock in the notch,
+#                                              then show whether it passed or failed
+#
+# Options: --subtitle TEXT  --progress 0-100  --symbol SF_SYMBOL  --tint accent|mint|blue|red|yellow|orange|white
+#          --elapsed (running clock)  --countdown SECONDS  --trailing TEXT  --app BUNDLE_ID  --url URL
+#
+# Examples:
+#   macisland start render "Exporting film" --progress 40 --symbol film.fill
+#   macisland run "Xcode build" -- xcodebuild -scheme App build
+set -u
+
+encode() {
+  /usr/bin/perl -e 'my $s = shift; $s =~ s/([^A-Za-z0-9\-._~])/sprintf("%%%02X", ord($1))/ge; print $s' -- "$1"
+}
+
+send() {
+  # -g keeps the frontmost app in front; nothing else on screen changes.
+  /usr/bin/open -g "macisland://$1"
+}
+
+usage() { /usr/bin/sed -n '2,18p' "$0" | /usr/bin/sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+activity() {
+  local id="$1" title="$2"; shift 2
+  local query="id=$(encode "$id")&title=$(encode "$title")"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --elapsed) query+="&elapsed=1"; shift ;;
+      --subtitle|--progress|--symbol|--tint|--countdown|--trailing|--app|--url)
+        [ $# -ge 2 ] || { echo "macisland: $1 needs a value" >&2; exit 2; }
+        query+="&${1#--}=$(encode "$2")"; shift 2 ;;
+      *) echo "macisland: unknown option $1" >&2; exit 2 ;;
+    esac
+  done
+  send "activity?$query"
+}
+
+[ $# -ge 1 ] || usage 2
+command="$1"; shift
+case "$command" in
+  start|update)
+    [ $# -ge 2 ] || usage 2
+    activity "$@" ;;
+  end)
+    [ $# -ge 1 ] || usage 2
+    send "activity?id=$(encode "$1")&end=1" ;;
+  notify)
+    [ $# -ge 1 ] || usage 2
+    send "notify?title=$(encode "$1")&detail=$(encode "${2:-}")" ;;
+  run)
+    [ $# -ge 1 ] || usage 2
+    title="$1"; shift
+    [ "${1:-}" = "--" ] && shift
+    [ $# -ge 1 ] || { echo "macisland: run needs a command after --" >&2; exit 2; }
+    id="run-$$"
+    activity "$id" "$title" --elapsed --symbol hammer.fill --tint blue --subtitle "$*"
+    started=$(date +%s)
+    "$@"
+    status=$?
+    took=$(( $(date +%s) - started ))
+    send "activity?id=$id&end=1"
+    if [ $status -eq 0 ]; then
+      send "notify?title=$(encode "$title done")&detail=$(encode "Took ${took}s")&symbol=checkmark.circle.fill"
+    else
+      send "notify?title=$(encode "$title failed")&detail=$(encode "Exit code $status after ${took}s")&symbol=xmark.octagon.fill"
+    fi
+    exit $status ;;
+  -h|--help|help) usage 0 ;;
+  *) echo "macisland: unknown command $command" >&2; usage 2 ;;
+esac

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes sure this Mac has a signing identity just for Notchcraft, and prints the keychain it lives in.
+# Makes sure this Mac has a signing identity just for MacIsland, and prints the keychain it lives in.
 #
 # macOS remembers permissions (Full Disk Access, Accessibility, Calendar…) by the app's signature.
 # An ad hoc signature changes with every build, so every build looked like a new app and lost them.
@@ -9,9 +9,9 @@
 # so building never asks for anything. It can only sign; it isn't trusted for anything else.
 set -euo pipefail
 
-NAME="Notchcraft Local Signing"
-KEYCHAIN="$HOME/Library/Keychains/notchcraft-signing.keychain-db"
-PASSWORD="notchcraft-local"
+NAME="MacIsland Local Signing"
+KEYCHAIN="$HOME/Library/Keychains/macisland-signing.keychain-db"
+PASSWORD="macisland-local"
 
 if [ ! -f "$KEYCHAIN" ]; then
   WORK="$(mktemp -d)"
@@ -42,7 +42,7 @@ fi
 
 security unlock-keychain -p "$PASSWORD" "$KEYCHAIN"
 # codesign finds identities in the user's keychain list, so keep this keychain in it.
-if ! security list-keychains -d user | grep -q "notchcraft-signing"; then
+if ! security list-keychains -d user | grep -q "macisland-signing"; then
   existing=$(security list-keychains -d user | sed 's/^ *"//; s/"$//')
   # shellcheck disable=SC2086
   security list-keychains -d user -s $existing "$KEYCHAIN"

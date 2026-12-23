@@ -1,8 +1,8 @@
-<p align="center"><img src="docs/icon.png" width="160" alt="Notchcraft app icon"></p>
+<p align="center"><img src="docs/icon.png" width="160" alt="MacIsland app icon"></p>
 
-# Notchcraft
+# MacIsland
 
-**The top of your Mac, put to work.** Notchcraft is a free, open-source notch app for macOS. Move the pointer to the top of the screen and the notch opens into a small command strip, styled like iOS.
+**The top of your Mac, put to work.** MacIsland is a free, open-source notch app for macOS. Move the pointer to the top of the screen and the notch opens into a small command strip, styled like iOS.
 
 Native SwiftUI and AppKit, no Electron, no account, no analytics. MIT licensed.
 
@@ -15,7 +15,7 @@ Native SwiftUI and AppKit, no Electron, no account, no analytics. MIT licensed.
 | **Up Next** | Your next events, with one-click **Join** for Zoom, Meet, Teams, Webex, Whereby and Jitsi. A countdown shows in the closed notch five minutes before. |
 | **Shelf** | Drop files on the notch to park them, then drag them out into any app. While you drag, the notch shows drop targets for Shelf, AirDrop and Compress. Pin files to keep them, or let unpinned ones expire. |
 | **Converter** | Right-click a shelf file to convert it: images to PNG, JPEG, HEIC, TIFF or PDF; video to MP4 or M4A; zip and unzip. Combine all shelf images into one PDF. |
-| **Agents** | Approve or deny Claude Code tool calls from the notch (⌘↩ / ⌘⌫). Notices when Claude Code or Codex finishes a task. Any script can ask with `notchcraft-ask` or post a notice with `notchcraft-notify`. |
+| **Agents** | Approve or deny Claude Code tool calls from the notch (⌘↩ / ⌘⌫). Notices when Claude Code or Codex finishes a task. Any script can ask with `macisland-ask` or post a notice with `macisland-notify`. |
 | **Timers** | A Pomodoro timer with short and long breaks, plus any number of quick timers side by side. Both count down in the closed notch. |
 | **Notes** | Notes and to-dos, saved on this Mac. |
 | **Mirror** | Your camera as a mirror before a call. The camera turns off when you leave the panel. |
@@ -41,19 +41,19 @@ What sets it apart:
 ## Build and run
 
 ```bash
-git clone https://github.com/usmankdesign/notchcraft.git
-cd notchcraft
+git clone https://github.com/usmankdesign/macisland.git
+cd macisland
 ./scripts/build-app.sh
-open build/Notchcraft.app
+open build/MacIsland.app
 ```
 
-For day-to-day development, open `Package.swift` in Xcode and run the `Notchcraft` scheme, or use `swift run`. Some features need the `.app` bundle: launch at login, and the calendar and Automation permission prompts, which macOS ties to a bundle ID.
+For day-to-day development, open `Package.swift` in Xcode and run the `MacIsland` scheme, or use `swift run`. Some features need the `.app` bundle: launch at login, and the calendar and Automation permission prompts, which macOS ties to a bundle ID.
 
-Signed releases: `SIGN_IDENTITY="Developer ID Application: …" ./scripts/build-app.sh` builds with the hardened runtime and the entitlements in `Resources/Notchcraft.entitlements`, ready for `notarytool`. `UNIVERSAL=1` builds for both architectures.
+Signed releases: `SIGN_IDENTITY="Developer ID Application: …" ./scripts/build-app.sh` builds with the hardened runtime and the entitlements in `Resources/MacIsland.entitlements`, ready for `notarytool`. `UNIVERSAL=1` builds for both architectures.
 
 ## Permissions
 
-Notchcraft asks for each permission only when you first use the feature that needs it.
+MacIsland asks for each permission only when you first use the feature that needs it.
 
 | Permission | Used for |
 |---|---|
@@ -61,27 +61,27 @@ Notchcraft asks for each permission only when you first use the feature that nee
 | Camera | Mirror, only while that panel is open. |
 | Automation: Music, Spotify | Controls, artwork and the play position. Track changes come from public system notifications and need no permission. |
 
-Notchcraft does not need Accessibility or Screen Recording. Following the pointer across apps uses ordinary mouse-move monitoring.
+MacIsland does not need Accessibility or Screen Recording. Following the pointer across apps uses ordinary mouse-move monitoring.
 
 ## Quiet time and the command line
 
-Notchcraft holds other apps' notifications while you're on a call, in a focus session or watching something full screen, then shows one summary banner when you're free. Alerts from your Mac (battery, timers) always show. Repeated alerts are shown once, and alerts take turns instead of covering each other. Each rule has a switch in Settings › Notifications.
+MacIsland holds other apps' notifications while you're on a call, in a focus session or watching something full screen, then shows one summary banner when you're free. Alerts from your Mac (battery, timers) always show. Repeated alerts are shown once, and alerts take turns instead of covering each other. Each rule has a switch in Settings › Notifications.
 
-The `notchcraft` command ships inside the app (Settings › Live Activities › Command line › Install):
+The `macisland` command ships inside the app (Settings › Live Activities › Command line › Install):
 
 ```sh
-notchcraft run "Build" -- make release            # running clock in the notch, then done or failed
-notchcraft start render "Exporting film" --progress 40 --symbol film.fill
-notchcraft update render "Exporting film" --progress 80
-notchcraft end render
-notchcraft notify "Backup finished" "312 GB"
+macisland run "Build" -- make release            # running clock in the notch, then done or failed
+macisland start render "Exporting film" --progress 40 --symbol film.fill
+macisland update render "Exporting film" --progress 80
+macisland end render
+macisland notify "Backup finished" "312 GB"
 ```
 
 ## Coding-agent approvals
 
-Notchcraft runs a small HTTP server on `127.0.0.1:47821`. It only accepts connections from this Mac, refuses requests that come from web pages, and checks a token kept in `~/Library/Application Support/Notchcraft/agent-token` (mode 600).
+MacIsland runs a small HTTP server on `127.0.0.1:47821`. It only accepts connections from this Mac, refuses requests that come from web pages, and checks a token kept in `~/Library/Application Support/MacIsland/agent-token` (mode 600).
 
-Install the command-line tools from **Settings › Agents › Install tools**. That puts `notchcraft-ask` and `notchcraft-claude-hook` in `~/.notchcraft/bin`.
+Install the command-line tools from **Settings › Agents › Install tools**. That puts `macisland-ask` and `macisland-claude-hook` in `~/.macisland/bin`.
 
 ### Claude Code
 
@@ -94,7 +94,7 @@ Add this to `~/.claude/settings.json`:
       {
         "matcher": "Bash|Edit|Write|MultiEdit|WebFetch",
         "hooks": [
-          { "type": "command", "command": "~/.notchcraft/bin/notchcraft-claude-hook", "timeout": 180 }
+          { "type": "command", "command": "~/.macisland/bin/macisland-claude-hook", "timeout": 180 }
         ]
       }
     ]
@@ -102,15 +102,15 @@ Add this to `~/.claude/settings.json`:
 }
 ```
 
-Each matching tool call shows up in the notch. **Allow** and **Deny** go back to Claude Code as the hook's permission decision. If you don't answer in time, or Notchcraft isn't running, Claude Code asks in the terminal as it normally would. See `integrations/claude-code/README.md`.
+Each matching tool call shows up in the notch. **Allow** and **Deny** go back to Claude Code as the hook's permission decision. If you don't answer in time, or MacIsland isn't running, Claude Code asks in the terminal as it normally would. See `integrations/claude-code/README.md`.
 
 ### Any script
 
 ```bash
-notchcraft-ask "Deploy to production?" --detail "git push origin main" && git push origin main
+macisland-ask "Deploy to production?" --detail "git push origin main" && git push origin main
 ```
 
-Exit codes: `0` allowed, `1` denied, `2` no answer or Notchcraft not running.
+Exit codes: `0` allowed, `1` denied, `2` no answer or MacIsland not running.
 
 ### HTTP API
 
@@ -126,7 +126,7 @@ Every request except `health` needs `Authorization: Bearer <token>`. The connect
 ## Project layout
 
 ```
-Sources/Notchcraft/
+Sources/MacIsland/
   App/         AppDelegate, AppCoordinator (menu bar, hotkey, displays), Services container
   Notch/       NotchPanel and NotchController (window, hover, hit-testing), geometry, view model
   Services/    Media, Calendar, Shelf, AgentServer (HTTP + Claude Code hook), Focus, Clipboard, CLI installer
@@ -155,4 +155,4 @@ Issues and pull requests are welcome. Please keep the app free of telemetry, ask
 
 MIT. See [LICENSE](LICENSE).
 
-Notchcraft is an independent project. It isn't affiliated with or endorsed by Apple or the makers of any other notch app.
+MacIsland is an independent project. It isn't affiliated with or endorsed by Apple or the makers of any other notch app.
