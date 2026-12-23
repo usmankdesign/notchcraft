@@ -98,7 +98,7 @@ enum AirPodsModel {
 
         let key = SCNLight()
         key.type = .directional
-        key.intensity = 900
+        key.intensity = 700
         let keyNode = SCNNode()
         keyNode.light = key
         keyNode.eulerAngles = SCNVector3(-0.6, -0.45, 0)
@@ -123,12 +123,16 @@ enum AirPodsModel {
 
         let ambient = SCNLight()
         ambient.type = .ambient
-        ambient.intensity = 300
+        ambient.intensity = 60
         let ambientNode = SCNNode()
         ambientNode.light = ambient
         scene.rootNode.addChildNode(ambientNode)
 
         scene.background.contents = NSColor.clear
+        // A studio around the model for reflections: bright softboxes above and to the sides,
+        // darker below, like the soft gloss on Apple's product renders.
+        scene.lightingEnvironment.contents = studioEnvironment()
+        scene.lightingEnvironment.intensity = 0.75
 
         let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         renderer.scene = scene
@@ -143,6 +147,27 @@ enum AirPodsModel {
             frames.append(image)
         }
         return frames
+    }
+
+    /// An equirectangular studio: a large softbox overhead, two strips at the sides, a dim floor.
+    /// Drawn with Core Graphics, which is safe off the main thread.
+    nonisolated static func studioEnvironment() -> CGImage? {
+        let width = 512, height = 256
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+        let colors = [CGColor(gray: 0.18, alpha: 1), CGColor(gray: 0.55, alpha: 1), CGColor(gray: 0.95, alpha: 1)] as CFArray
+        if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(), colors: colors, locations: [0, 0.5, 1]) {
+            // Core Graphics' origin is bottom left: dark floor at the bottom, bright sky at the top.
+            context.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: height), options: [])
+        }
+        context.setFillColor(gray: 1, alpha: 1)
+        for rect in [CGRect(x: 120, y: 200, width: 280, height: 46),
+                     CGRect(x: 40, y: 110, width: 36, height: 110),
+                     CGRect(x: 296, y: 110, width: 36, height: 110)] {
+            context.addPath(CGPath(roundedRect: rect, cornerWidth: 14, cornerHeight: 14, transform: nil))
+        }
+        context.fillPath()
+        return context.makeImage()
     }
 
     // MARK: Meshes
@@ -217,6 +242,7 @@ enum AirPodsModel {
             case 1: geometry.firstMaterial = silicone()
             case 2: geometry.firstMaterial = matte(0.025)
             case 3: geometry.firstMaterial = metal()
+            case 4: geometry.firstMaterial = matte(0.24)
             default: geometry.firstMaterial = plastic()
             }
             let child = SCNNode(geometry: geometry)
@@ -229,8 +255,8 @@ enum AirPodsModel {
     private nonisolated static func plastic() -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
-        material.diffuse.contents = NSColor(white: 0.95, alpha: 1)
-        material.roughness.contents = 0.52
+        material.diffuse.contents = NSColor(white: 0.9, alpha: 1)
+        material.roughness.contents = 0.3
         material.metalness.contents = 0.0
         return material
     }
@@ -254,8 +280,8 @@ enum AirPodsModel {
     private nonisolated static func silicone() -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
-        material.diffuse.contents = NSColor(white: 0.82, alpha: 1)
-        material.roughness.contents = 0.75
+        material.diffuse.contents = NSColor(white: 0.9, alpha: 1)
+        material.roughness.contents = 0.6
         return material
     }
 

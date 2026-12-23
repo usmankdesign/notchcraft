@@ -7,7 +7,7 @@ from the field's gradient so the shading is smooth. Output: Resources/AirPods/<m
 left bud (ear tip pointing +x); the app mirrors it for the right one.
 
 File format, little-endian: "APM1", part count (u32); then for each part: name (16 bytes, NUL
-padded), material (u32: 0 plastic, 1 silicone, 2 black, 3 metal), vertex count, triangle count
+padded), material (u32: 0 plastic, 1 silicone, 2 black, 3 metal, 4 mesh), vertex count, triangle count
 (u32 each), positions (f32 x3), normals (f32 x3), indices (u32 x3).
 
 Run: python3 scripts/airpods/generate.py
@@ -46,28 +46,64 @@ def oriented_ellipsoid(p, c, axes, radii):
     local = np.stack([(p - c) @ ax for ax in axes], axis=-1)
     return ellipsoid(local, np.zeros(3), np.array(radii))
 
+def round_cone(p, a, b, r1, r2):
+    """A capsule whose radius goes from r1 at a to r2 at b (Inigo Quilez's round cone)."""
+    a = np.array(a, float); b = np.array(b, float)
+    ba = b - a; l2 = ba @ ba; rr = r1 - r2; a2 = l2 - rr * rr; il2 = 1.0 / l2
+    pa = p - a; y = pa @ ba; z = y - l2
+    x = pa * l2 - y[..., None] * ba; x2 = (x * x).sum(-1)
+    y2 = y * y * l2; z2 = z * z * l2
+    k = np.sign(rr) * rr * rr * x2
+    return np.where(np.sign(z) * a2 * z2 > k, np.sqrt(x2 + z2) * il2 - r2,
+           np.where(np.sign(y) * a2 * y2 < k, np.sqrt(x2 + y2) * il2 - r1,
+                    (np.sqrt(np.maximum(x2 * a2 * il2, 0)) + y * rr) * il2 - r1))
+
+def rounded_cylinder(p, base, axis, radius, height, rounding):
+    """A cylinder from base along axis, its edges rounded."""
+    rel = p - base
+    u = rel @ axis
+    d = np.linalg.norm(rel - u[..., None] * axis, axis=-1)
+    qx = d - radius + rounding
+    qy = np.abs(u - height / 2) - height / 2 + rounding
+    outside = np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2)
+    return outside + np.minimum(np.maximum(qx, qy), 0) - rounding
+
 class Bud:
+    """One left bud in AirPods Pro 3 proportions: ear tip towards +x, outer face towards +z."""
     def __init__(self, pro):
         self.pro = pro
-        self.head_c = np.array([0.12, 0.60, 0.0])
-        self.head_r = np.array([0.58, 0.37, 0.41]) if pro else np.array([0.52, 0.36, 0.39])
-        self.stem_a = (-0.24, 0.50, 0.0)
-        self.stem_b = (-0.25, -0.72, 0.0) if pro else (-0.25, -1.02, 0.0)
-        self.stem_r = 0.165 if pro else 0.15
+        self.head_c = np.array([0.16, 0.5, -0.02])
+        self.head_r = np.array([0.52, 0.37, 0.41]) if pro else np.array([0.47, 0.34, 0.38])
+        # The stem leans down towards the ear-tip side and a little out, tapering to its end.
+        self.stem_a = np.array([-0.16, 0.4, 0.08])
+        self.stem_b = np.array([0.17, -0.62, 0.13]) if pro else np.array([0.17, -0.85, 0.12])
+        self.stem_r1, self.stem_r2 = (0.21, 0.175) if pro else (0.19, 0.155)
+        self.stem_axis = (self.stem_b - self.stem_a) / np.linalg.norm(self.stem_b - self.stem_a)
+        self.tip_axis = np.array([0.94, 0.06, -0.33]); self.tip_axis /= np.linalg.norm(self.tip_axis)
+
+    def stem(self, p):
+        q = p.copy()
+        # Flatten the stem front to back about its own axis line.
+        rel = q - self.stem_a
+        along = rel @ self.stem_axis
+        perp = rel - along[..., None] * self.stem_axis
+        perp[..., 2] /= 0.86
+        q = self.stem_a + along[..., None] * self.stem_axis + perp
+        return round_cone(q, self.stem_a, self.stem_b, self.stem_r1, self.stem_r2)
 
     def body(self, p):
         head = ellipsoid(p, self.head_c, self.head_r)
-        stem = capsule(p, self.stem_a, self.stem_b, self.stem_r, 0.86)
-        return smin(head, stem, 0.22)
+        return smin(head, self.stem(p), 0.28)
 
-    def surface_point(self, direction):
+    def surface_point(self, direction, origin=None):
+        origin = self.head_c if origin is None else origin
         d = np.array(direction, float); d /= np.linalg.norm(d)
         lo, hi = 0.0, 2.0
         for _ in range(60):
             mid = (lo + hi) / 2
-            if self.body((self.head_c + d * mid)[None])[0] < 0: lo = mid
+            if self.body((origin + d * mid)[None])[0] < 0: lo = mid
             else: hi = mid
-        point = self.head_c + d * lo
+        point = origin + d * lo
         return point, self.normal(point)
 
     def normal(self, point, e=1e-4):
@@ -92,56 +128,55 @@ def polygonize(field, lo, hi, step, offset=0.0):
 def build(pro):
     bud = Bud(pro)
     parts = []
-    lo = (-0.75, bud.stem_b[1] - 0.25, -0.6); hi = (0.75, 1.1, 0.6)
-    parts.append(("body", 0, polygonize(bud.body, lo, hi, 0.018)))
+    lo = (-0.7, bud.stem_b[1] - 0.3, -0.6); hi = (0.75, 1.05, 0.65)
+    parts.append(("body", 0, polygonize(bud.body, lo, hi, 0.016)))
 
-    # The microphone ring near the stem's tip and the dark cap at its very end.
-    by = bud.stem_b[1]
-    def ring(p):
-        stem = capsule(p, bud.stem_a, bud.stem_b, bud.stem_r + 0.006, 0.86)
-        band = np.abs(p[..., 1] - (by + 0.02)) - 0.035
-        return np.maximum(stem, band)
-    parts.append(("mic", 3, polygonize(ring, (-0.5, by - 0.2, -0.3), (0.0, by + 0.2, 0.3), 0.008)))
-    def cap(p):
-        stem = capsule(p, bud.stem_a, bud.stem_b, bud.stem_r + 0.004, 0.86)
-        return np.maximum(stem, (by - bud.stem_r * 0.72) - p[..., 1])
-    parts.append(("micEnd", 2, polygonize(cap, (-0.5, by - 0.25, -0.3), (0.0, by, 0.3), 0.008)))
+    def surface_patch(direction, radii, origin=None, inset=0.012, step=0.006):
+        """A flattened ellipsoid lying on the body's surface, for vents, grilles and slots."""
+        point, n = bud.surface_point(direction, origin)
+        n_ = n / np.linalg.norm(n)
+        # Long axis runs across the head, tilted up towards the back, as on Apple's buds.
+        along = np.array([1.0, 0.45, 0.0]); along -= (along @ n_) * n_; along /= np.linalg.norm(along)
+        across = np.cross(n_, along)
+        f = lambda p: oriented_ellipsoid(p, point - n * inset, (n_, along, across), radii)
+        r = max(radii) + 0.05
+        return polygonize(f, point - r, point + r, step)
 
-    def pill(direction, length, width, depth=0.035):
-        point, n = bud.surface_point(direction)
-        n_, t1, t2 = frame(n)
-        # Long axis follows the surface roughly from front-bottom to back-top.
-        f = lambda p: oriented_ellipsoid(p, point - n * 0.012, (n_, t1, t2), (depth, length, width))
-        r = max(length, width) + 0.05
-        return polygonize(f, point - r, point + r, 0.006)
+    # The black pill vent high on the outer face, and the dark mesh grille on the outer side.
+    parts.append(("vent", 2, surface_patch((-0.15, 0.62, 0.78), (0.03, 0.15, 0.048) if pro else (0.03, 0.12, 0.04))))
+    parts.append(("grille", 4, surface_patch((-0.86, 0.32, 0.42), (0.026, 0.16, 0.085) if pro else (0.026, 0.12, 0.07))))
 
-    # Vents: a pill on the outer face, and on the Pro a smaller one on top.
-    parts.append(("vent", 2, pill((-0.45, 0.6, 0.75), 0.11, 0.045)))
+    # The stem's end: a dark pill slot across its tip.
+    end = bud.stem_b + bud.stem_axis * (bud.stem_r2 * 0.92)
+    a_, t1, t2 = frame(bud.stem_axis)
+    slot = lambda p: oriented_ellipsoid(p, end, (a_, np.array([0, 0, 1.0]), np.cross(a_, [0, 0, 1.0])), (0.025, 0.035, 0.09))
+    parts.append(("slot", 2, polygonize(slot, end - 0.15, end + 0.15, 0.005)))
+
     if pro:
-        parts.append(("ventTop", 2, pill((0.35, 0.95, 0.25), 0.075, 0.032)))
-        # The ear tip: grey silicone pointing inwards and back, with a dark nozzle.
-        point, n = bud.surface_point((1.0, -0.2, -0.55))
-        axis = np.array([0.82, -0.12, -0.56]); axis /= np.linalg.norm(axis)
-        a, t1, t2 = frame(axis)
-        centre = point + axis * 0.02
-        tip = lambda p: smin(
-            oriented_ellipsoid(p, centre, (a, t1, t2), (0.16, 0.21, 0.21)),
-            oriented_ellipsoid(p, centre + axis * 0.07, (a, t1, t2), (0.11, 0.17, 0.17)), 0.06)
-        parts.append(("tip", 1, polygonize(tip, centre - 0.45, centre + 0.45, 0.01)))
-        nozzle_c = centre + axis * 0.17
-        nozzle = lambda p: oriented_ellipsoid(p, nozzle_c, (a, t1, t2), (0.02, 0.07, 0.07))
-        parts.append(("nozzle", 2, polygonize(nozzle, nozzle_c - 0.15, nozzle_c + 0.15, 0.005)))
+        # The ear tip: a silver ring where it meets the head, then a big rounded silicone tip
+        # with a dark mesh nozzle on its face.
+        axis = bud.tip_axis
+        base, _ = bud.surface_point(axis)
+        base = base - axis * 0.1
+        ring = lambda p: rounded_cylinder(p, base, axis, 0.25, 0.14, 0.03)
+        parts.append(("ring", 3, polygonize(ring, base - 0.4, base + 0.4, 0.008)))
+        tip_base = base + axis * 0.09
+        tip = lambda p: rounded_cylinder(p, tip_base, axis, 0.31, 0.36, 0.17)
+        parts.append(("tip", 1, polygonize(tip, tip_base - 0.6, tip_base + 0.6, 0.01)))
+        face = tip_base + axis * 0.36
+        n_, t1, t2 = frame(axis)
+        nozzle = lambda p: oriented_ellipsoid(p, face - axis * 0.006, (n_, t1, t2), (0.015, 0.11, 0.11))
+        parts.append(("nozzle", 4, polygonize(nozzle, face - 0.2, face + 0.2, 0.005)))
     else:
-        # The speaker grille where the bud sits in the ear.
         point, n = bud.surface_point((1.0, -0.05, -0.3))
         n_, t1, t2 = frame(n)
-        grille = lambda p: oriented_ellipsoid(p, point - n * 0.012, (n_, t1, t2), (0.03, 0.13, 0.11))
-        parts.append(("grille", 2, polygonize(grille, point - 0.2, point + 0.2, 0.006)))
+        grille = lambda p: oriented_ellipsoid(p, point - n * 0.012, (n_, t1, t2), (0.03, 0.15, 0.12))
+        parts.append(("speaker", 4, polygonize(grille, point - 0.22, point + 0.22, 0.006)))
 
-    # Centre the bud vertically.
-    top = bud.head_c[1] + bud.head_r[1]
-    bottom = by - bud.stem_r
-    shift = np.array([0, -(top + bottom) / 2, 0], np.float32)
+    # Centre the bud: its bounds, top of the head to the end of the stem, tip to grille.
+    verts = np.concatenate([v for _, _, (v, _, _) in parts])
+    centre = (verts.min(0) + verts.max(0)) / 2
+    shift = (-centre).astype(np.float32)
     return [(name, mat, (v + shift, n, f)) for name, mat, (v, n, f) in parts]
 
 def write(path, parts):
