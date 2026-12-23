@@ -1,4 +1,5 @@
 import AppKit
+import CoreServices
 import UniformTypeIdentifiers
 
 /// Spotlight in the notch: files, folders and apps from the Mac's own Spotlight index, the same one
@@ -30,8 +31,7 @@ final class SpotlightSearch: ObservableObject {
     @Published private(set) var isSearching = false
     @Published var selection = 0
 
-    private var metadataQuery: NSMetadataQuery?
-    private var observers: [NSObjectProtocol] = []
+    private var searchTask: Task<Void, Never>?
     private var debounce: Task<Void, Never>?
 
     /// The best match, which the field completes inline and Return opens.
@@ -117,10 +117,8 @@ final class SpotlightSearch: ObservableObject {
 
     private func stop() {
         debounce?.cancel()
-        metadataQuery?.stop()
-        metadataQuery = nil
-        observers.forEach { NotificationCenter.default.removeObserver($0) }
-        observers.removeAll()
+        searchTask?.cancel()
+        searchTask = nil
         isSearching = false
     }
 
@@ -140,45 +138,53 @@ final class SpotlightSearch: ObservableObject {
             return
         }
 
-        let query = NSMetadataQuery()
-        let predicates = words.map { word in
-            NSPredicate(format: "%K LIKE[cd] %@", NSMetadataItemFSNameKey, "*\(word)*")
-        }
-        query.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-        // The standard whole-Mac scope never throws; results outside your files and apps, or outside
-        // the folder you tabbed into, are filtered out in collect. (Folder scopes made
-        // NSMetadataQuery raise on this Mac.)
-        query.searchScopes = [NSMetadataQueryLocalComputerScope]
-        query.sortDescriptors = [NSSortDescriptor(key: NSMetadataItemFSContentChangeDateKey, ascending: false)]
-        query.notificationBatchingInterval = 0.15
-
         let typed = words.joined(separator: " ").lowercased()
-        let finish: (Notification) -> Void = { [weak self] _ in
-            MainActor.assumeIsolated { self?.collect(from: query, typed: typed) }
-        }
-        observers.append(NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: query, queue: .main, using: finish))
-        observers.append(NotificationCenter.default.addObserver(forName: .NSMetadataQueryGatheringProgress, object: query, queue: .main, using: finish))
-        metadataQuery = query
+        let folder = scope?.url.path
         isSearching = true
-        query.start()
+        searchTask = Task { @MainActor [weak self] in
+            // Spotlight's own query, off the main thread so typing never stalls.
+            let paths = await Task.detached(priority: .userInitiated) {
+                Self.spotlightPaths(words: words, folder: folder, limit: 1500)
+                    .filter { Self.isWanted($0) && (folder.map { f in $0.hasPrefix(f + "/") } ?? true) }
+                    .prefix(250)
+                    .map { $0 }
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            self.collect(paths: paths, typed: typed, folder: folder)
+        }
     }
 
-    private func collect(from query: NSMetadataQuery, typed: String) {
-        guard query === metadataQuery else { return }
-        query.disableUpdates()
-        defer { query.enableUpdates() }
+    /// Paths whose file name contains every word, any case and accent, from the Spotlight index.
+    nonisolated static func spotlightPaths(words: [String], folder: String?, limit: Int) -> [String] {
+        let clauses = words.map { word -> String in
+            let escaped = word
+                .replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: "\"", with: "\\\"")
+                .replacingOccurrences(of: "*", with: "\\*")
+            return "kMDItemFSName == \"*\(escaped)*\"cd"
+        }
+        guard let query = MDQueryCreate(kCFAllocatorDefault, clauses.joined(separator: " && ") as CFString, nil, nil) else { return [] }
+        MDQuerySetMaxCount(query, limit)
+        if let folder { MDQuerySetSearchScope(query, [folder] as CFArray, 0) }
+        guard MDQueryExecute(query, CFOptionFlags(kMDQuerySynchronous.rawValue)) else { return [] }
+        var paths: [String] = []
+        for index in 0..<MDQueryGetResultCount(query) {
+            guard let raw = MDQueryGetResultAtIndex(query, index) else { continue }
+            let item = Unmanaged<MDItem>.fromOpaque(raw).takeUnretainedValue()
+            if let path = MDItemCopyAttribute(item, kMDItemPath) as? String { paths.append(path) }
+        }
+        return paths
+    }
+
+    private func collect(paths: [String], typed: String, folder: String?) {
+        isSearching = false
         var found: [Result] = []
-        let count = min(query.resultCount, 400)
-        for index in 0..<count {
-            guard let item = query.result(at: index) as? NSMetadataItem,
-                  let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
-                  let result = Self.result(for: URL(fileURLWithPath: path), item: item)
-            else { continue }
-            guard Self.isWanted(path) else { continue }
-            if let folder = scope?.url.path, !path.hasPrefix(folder + "/") { continue }
+        for path in paths {
+            guard let result = Self.result(for: URL(fileURLWithPath: path)) else { continue }
             found.append(result)
         }
-        if !query.isGathering { isSearching = false }
+        // Newest first before ranking, so equal ranks keep the most recent on top.
+        found.sort { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
 
         // Best first: names that start with what was typed, then names with a word that does,
         // then everything else; apps before folders before files; newest first within each.
@@ -199,8 +205,7 @@ final class SpotlightSearch: ObservableObject {
             }
             .map(\.element)
 
-        let matchedApps = ranked.filter(\.isApp)
-        apps = Array(matchedApps.prefix(6))
+        apps = Array(ranked.filter(\.isApp).prefix(6))
         var list = ranked.filter { !$0.isApp }
         // An app that matches best leads the list too, so Return opens it like Spotlight.
         if let first = ranked.first, first.isApp { list.insert(first, at: 0) }
@@ -208,10 +213,10 @@ final class SpotlightSearch: ObservableObject {
         if selection >= rows.count { selection = 0 }
     }
 
-    private static let home = FileManager.default.homeDirectoryForCurrentUser.path
+    nonisolated private static let home = FileManager.default.homeDirectoryForCurrentUser.path
 
     /// Your own files, your apps and external drives; not system files, caches or app internals.
-    private static func isWanted(_ path: String) -> Bool {
+    nonisolated private static func isWanted(_ path: String) -> Bool {
         let allowed = path.hasPrefix(home + "/")
             || path.hasPrefix("/Applications/")
             || path.hasPrefix("/System/Applications/")
@@ -223,15 +228,15 @@ final class SpotlightSearch: ObservableObject {
         return true
     }
 
-    private static func result(for url: URL, item: NSMetadataItem? = nil) -> Result? {
+    private static func result(for url: URL) -> Result? {
         let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey, .contentModificationDateKey, .localizedNameKey, .localizedTypeDescriptionKey])
         let isApp = url.pathExtension == "app"
         let isFolder = (values?.isDirectory ?? false) && !(values?.isPackage ?? false)
-        var name = (item?.value(forAttribute: NSMetadataItemDisplayNameKey) as? String) ?? values?.localizedName ?? url.lastPathComponent
+        var name = values?.localizedName ?? url.lastPathComponent
         if isApp, name.hasSuffix(".app") { name = String(name.dropLast(4)) }
-        let kind = (item?.value(forAttribute: "kMDItemKind") as? String) ?? values?.localizedTypeDescription ?? (isFolder ? "Folder" : "Document")
-        let size = (item?.value(forAttribute: NSMetadataItemFSSizeKey) as? NSNumber)?.int64Value ?? values?.fileSize.map(Int64.init)
-        let date = (item?.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date) ?? values?.contentModificationDate
+        let kind = values?.localizedTypeDescription ?? (isFolder ? "Folder" : "Document")
+        let size = values?.fileSize.map(Int64.init)
+        let date = values?.contentModificationDate
         let folder = FileManager.default.displayName(atPath: url.deletingLastPathComponent().path)
         return Result(url: url, name: name, kind: kind, size: isFolder || isApp ? nil : size, date: date, folder: folder, isFolder: isFolder, isApp: isApp)
     }
