@@ -167,13 +167,13 @@ final class NotchController {
         panel.ignoresMouseEvents = !(vm.isOpen || inside)
         let hovering = inside && !vm.isOpen
         if vm.isHovering != hovering {
-            withAnimation(.spring(duration: 0.3, bounce: 0.35)) { vm.isHovering = hovering }
+            withAnimation(.spring(duration: 0.45, bounce: 0.3)) { vm.isHovering = hovering }
         }
         // The music wave on the right is a control of its own: hovering it shows play/pause
         // and keeps the notch closed, like the reference apps.
         let onWave = hovering && !dragging && isOverMediaWave(point)
         if vm.isHoveringMediaControl != onWave {
-            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { vm.isHoveringMediaControl = onWave }
+            withAnimation(.spring(duration: 0.45, bounce: 0.26)) { vm.isHoveringMediaControl = onWave }
         }
         if onWave {
             openTask?.cancel()

@@ -82,7 +82,7 @@ struct NotchRootView: View {
                 // Switching panels springs the width like NotchNook and the Dynamic Island,
                 // while the old panel blurs out and the new one blurs in.
                 .animation(NotchViewModel.tabSpring, value: vm.tab)
-                .animation(.spring(duration: 0.38, bounce: 0.3), value: vm.showsMediaPeek)
+                .animation(.spring(duration: 0.5, bounce: 0.26), value: vm.showsMediaPeek)
                 .background {
                     if glass {
                         Color.black.opacity(0.28).notchGlass(in: shape)
@@ -194,8 +194,14 @@ struct MinimalBubble: View {
             } else {
                 Image(systemName: activity.symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.tint(activity.tint))
             }
+        case .lowBattery(let level):
+            ZStack {
+                ProgressRing(progress: Double(level) / 100, tint: level <= 10 ? Theme.red : Theme.orange, lineWidth: 2.5)
+                Text("\(level)").font(.system(size: 8, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            }
+            .frame(width: inner, height: inner)
         default:
-            EmptyView()
+            Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(Theme.secondary)
         }
     }
 }
@@ -392,7 +398,7 @@ struct ClosedNotchView: View {
                 }
             }
             .frame(width: 24)
-            .animation(.spring(duration: 0.3, bounce: 0.3), value: vm.isHoveringMediaControl)
+            .animation(.spring(duration: 0.45, bounce: 0.26), value: vm.isHoveringMediaControl)
         case .app(let activity):
             AppActivityTrailing(activity: activity, now: activities.tick)
         case .lowBattery(let level):
