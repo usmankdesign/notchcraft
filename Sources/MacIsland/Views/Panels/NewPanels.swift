@@ -156,6 +156,11 @@ struct AIUsageWidget: View {
                 }
                 if let claude = usage.claude {
                     row(title: "Claude Code", value: Self.tokens(claude.tokens) + " tokens", detail: "Window ends " + claude.endsAt.formatted(date: .omitted, time: .shortened), percent: nil)
+                } else if usage.claudeInstalled {
+                    row(title: "Claude Code", value: usage.claudeRunning ? "Running" : "Idle", detail: usage.claudeRunning ? "Active now" : "No use in the last 5 hours", percent: nil)
+                }
+                if let cursor = usage.cursor {
+                    row(title: "Cursor", value: "\(Int(max(0, 100 - cursor.usedPercent).rounded()))% left", detail: cursor.resetsAt.map { "Monthly · resets " + Self.relative($0) } ?? "Monthly", percent: cursor.usedPercent / 100)
                 }
                 ForEach(usage.codex, id: \.label) { limit in
                     row(title: "Codex · \(limit.label)", value: "\(Int(limit.usedPercent.rounded()))%", detail: limit.resetsAt.map { "Resets " + Self.relative($0) } ?? "", percent: limit.usedPercent / 100)
