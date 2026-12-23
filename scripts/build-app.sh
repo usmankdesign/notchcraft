@@ -36,6 +36,8 @@ else
 fi
 # The updater ships inside the app too: Check for Updates runs it.
 cp "$ROOT/scripts/update.sh" "$APP/Contents/Resources/update.sh"
+# The AirPods meshes for the connection island (scripts/airpods/generate.py).
+[ -d "$ROOT/Resources/AirPods" ] && cp -R "$ROOT/Resources/AirPods" "$APP/Contents/Resources/"
 chmod +x "$APP/Contents/Resources/update.sh"
 if [ -n "${MACISLAND_COMMIT:-}" ]; then
   /usr/libexec/PlistBuddy -c "Add :MacIslandCommit string $MACISLAND_COMMIT" "$APP/Contents/Info.plist" 2>/dev/null \

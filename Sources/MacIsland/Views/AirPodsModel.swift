@@ -54,54 +54,76 @@ enum AirPodsModel {
 
     // MARK: Rendering
 
-    nonisolated static func render(_ kind: Kind) -> [NSImage] {
+    nonisolated static func render(_ kind: Kind, pixels: CGFloat = 96, frames frameTotal: Int = frameCount) -> [NSImage] {
         let scene = SCNScene()
         let model = SCNNode()
         scene.rootNode.addChildNode(model)
         switch kind {
+        case .pro where loadMesh(kind) != nil, .airpods where loadMesh(kind) != nil:
+            // The smooth meshes from scripts/airpods/generate.py.
+            let parts = loadMesh(kind)!
+            let front = meshNode(parts, mirrored: false)
+            front.position = SCNVector3(-0.32, -0.08, 0.38)
+            front.eulerAngles.y = 0.25
+            let back = meshNode(parts, mirrored: true)
+            back.position = SCNVector3(0.36, 0.1, -0.36)
+            back.eulerAngles.y = .pi + 0.25
+            model.addChildNode(front)
+            model.addChildNode(back)
         case .pro, .airpods:
             let pro = kind == .pro
-            let left = bud(pro: pro, side: -1)
-            let right = bud(pro: pro, side: 1)
-            left.position = SCNVector3(-0.62, 0, 0)
-            right.position = SCNVector3(0.62, 0, 0)
-            // Turned a little towards each other, as they sit in the case.
-            left.eulerAngles.y = 0.35
-            right.eulerAngles.y = -0.35
-            model.addChildNode(left)
-            model.addChildNode(right)
+            // As Apple shows them: one bud in front and lower, the other behind and higher, both
+            // with the stem on the left, so the front one shows its ear tip and the back one its
+            // outer face with the vents.
+            let front = bud(pro: pro, side: -1)
+            front.position = SCNVector3(-0.32, -0.08, 0.38)
+            front.eulerAngles.y = 0.25
+            let back = bud(pro: pro, side: 1)
+            back.position = SCNVector3(0.36, 0.1, -0.36)
+            back.eulerAngles.y = .pi + 0.25
+            model.addChildNode(front)
+            model.addChildNode(back)
         case .max:
             model.addChildNode(headphones())
         }
-        model.eulerAngles.x = -0.12
+        model.eulerAngles.x = 0.12
 
         let camera = SCNCamera()
-        camera.fieldOfView = 30
+        camera.fieldOfView = 26
         camera.wantsHDR = false
         let cameraNode = SCNNode()
         cameraNode.camera = camera
-        cameraNode.position = SCNVector3(0, 0.05, 5.2)
+        cameraNode.position = SCNVector3(0, 0.05, 5.9)
         scene.rootNode.addChildNode(cameraNode)
 
         let key = SCNLight()
         key.type = .directional
-        key.intensity = 1100
+        key.intensity = 900
         let keyNode = SCNNode()
         keyNode.light = key
-        keyNode.eulerAngles = SCNVector3(-0.7, 0.5, 0)
+        keyNode.eulerAngles = SCNVector3(-0.6, -0.45, 0)
         scene.rootNode.addChildNode(keyNode)
 
         let fill = SCNLight()
         fill.type = .directional
-        fill.intensity = 450
+        fill.intensity = 380
         let fillNode = SCNNode()
         fillNode.light = fill
-        fillNode.eulerAngles = SCNVector3(0.3, -2.4, 0)
+        fillNode.eulerAngles = SCNVector3(-0.2, 0.9, 0)
         scene.rootNode.addChildNode(fillNode)
+
+        // A light from behind for the soft bright edge Apple's render has.
+        let rim = SCNLight()
+        rim.type = .directional
+        rim.intensity = 520
+        let rimNode = SCNNode()
+        rimNode.light = rim
+        rimNode.eulerAngles = SCNVector3(-0.3, .pi, 0)
+        scene.rootNode.addChildNode(rimNode)
 
         let ambient = SCNLight()
         ambient.type = .ambient
-        ambient.intensity = 380
+        ambient.intensity = 300
         let ambientNode = SCNNode()
         ambientNode.light = ambient
         scene.rootNode.addChildNode(ambientNode)
@@ -114,20 +136,101 @@ enum AirPodsModel {
         renderer.autoenablesDefaultLighting = false
 
         var frames: [NSImage] = []
-        for index in 0..<frameCount {
-            model.eulerAngles.y = CGFloat(Double(index) / Double(frameCount) * 2 * .pi)
-            let image = renderer.snapshot(atTime: 0, with: CGSize(width: 96, height: 96), antialiasingMode: .multisampling4X)
-            image.size = NSSize(width: 48, height: 48)
+        for index in 0..<frameTotal {
+            model.eulerAngles.y = CGFloat(Double(index) / Double(frameTotal) * 2 * .pi)
+            let image = renderer.snapshot(atTime: 0, with: CGSize(width: pixels, height: pixels), antialiasingMode: .multisampling4X)
+            image.size = NSSize(width: pixels / 2, height: pixels / 2)
             frames.append(image)
         }
         return frames
     }
 
+    // MARK: Meshes
+
+    struct MeshPart {
+        let name: String
+        let material: Int
+        let positions: [SCNVector3]
+        let normals: [SCNVector3]
+        let indices: [UInt32]
+    }
+
+    /// Where the meshes are: the app's Resources/AirPods, or MACISLAND_AIRPODS_DIR for previews.
+    nonisolated static func meshURL(_ kind: Kind) -> URL? {
+        if let dir = ProcessInfo.processInfo.environment["MACISLAND_AIRPODS_DIR"] {
+            return URL(fileURLWithPath: dir).appendingPathComponent("\(kind.rawValue).mesh")
+        }
+        return Bundle.main.url(forResource: kind.rawValue, withExtension: "mesh", subdirectory: "AirPods")
+    }
+
+    nonisolated static func loadMesh(_ kind: Kind) -> [MeshPart]? {
+        guard let url = meshURL(kind), let data = try? Data(contentsOf: url), data.count > 8,
+              data.prefix(4) == Data("APM1".utf8) else { return nil }
+        var offset = 4
+        func u32() -> Int {
+            let value = data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self) }
+            offset += 4
+            return Int(UInt32(littleEndian: value))
+        }
+        func floats(_ count: Int) -> [Float] {
+            let values = data.withUnsafeBytes { raw in
+                (0..<count).map { raw.loadUnaligned(fromByteOffset: offset + $0 * 4, as: Float.self) }
+            }
+            offset += count * 4
+            return values
+        }
+        var parts: [MeshPart] = []
+        let count = u32()
+        for _ in 0..<count {
+            let nameData = data.subdata(in: offset..<(offset + 16))
+            offset += 16
+            let name = String(decoding: nameData.prefix { $0 != 0 }, as: UTF8.self)
+            let material = u32(), vertexCount = u32(), triangleCount = u32()
+            let p = floats(vertexCount * 3), n = floats(vertexCount * 3)
+            let indices: [UInt32] = data.withUnsafeBytes { raw in
+                (0..<(triangleCount * 3)).map { raw.loadUnaligned(fromByteOffset: offset + $0 * 4, as: UInt32.self) }
+            }
+            offset += triangleCount * 12
+            let positions = stride(from: 0, to: p.count, by: 3).map { SCNVector3(CGFloat(p[$0]), CGFloat(p[$0 + 1]), CGFloat(p[$0 + 2])) }
+            let normals = stride(from: 0, to: n.count, by: 3).map { SCNVector3(CGFloat(n[$0]), CGFloat(n[$0 + 1]), CGFloat(n[$0 + 2])) }
+            parts.append(MeshPart(name: name, material: material, positions: positions, normals: normals, indices: indices))
+        }
+        return parts
+    }
+
+    /// One bud from the mesh parts; the mirrored copy flips x and the triangles' winding, so the
+    /// surfaces stay facing out.
+    nonisolated static func meshNode(_ parts: [MeshPart], mirrored: Bool) -> SCNNode {
+        let node = SCNNode()
+        for part in parts {
+            let positions = mirrored ? part.positions.map { SCNVector3(-$0.x, $0.y, $0.z) } : part.positions
+            let normals = mirrored ? part.normals.map { SCNVector3(-$0.x, $0.y, $0.z) } : part.normals
+            var indices = part.indices
+            if mirrored {
+                for t in stride(from: 0, to: indices.count, by: 3) { indices.swapAt(t + 1, t + 2) }
+            }
+            let geometry = SCNGeometry(
+                sources: [SCNGeometrySource(vertices: positions), SCNGeometrySource(normals: normals)],
+                elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)]
+            )
+            switch part.material {
+            case 1: geometry.firstMaterial = silicone()
+            case 2: geometry.firstMaterial = matte(0.025)
+            case 3: geometry.firstMaterial = metal()
+            default: geometry.firstMaterial = plastic()
+            }
+            let child = SCNNode(geometry: geometry)
+            child.name = part.name
+            node.addChildNode(child)
+        }
+        return node
+    }
+
     private nonisolated static func plastic() -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
-        material.diffuse.contents = NSColor(white: 0.97, alpha: 1)
-        material.roughness.contents = 0.28
+        material.diffuse.contents = NSColor(white: 0.95, alpha: 1)
+        material.roughness.contents = 0.52
         material.metalness.contents = 0.0
         return material
     }
@@ -140,6 +243,22 @@ enum AirPodsModel {
         return material
     }
 
+    private nonisolated static func gloss(_ white: CGFloat) -> SCNMaterial {
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        material.diffuse.contents = NSColor(white: white, alpha: 1)
+        material.roughness.contents = 0.2
+        return material
+    }
+
+    private nonisolated static func silicone() -> SCNMaterial {
+        let material = SCNMaterial()
+        material.lightingModel = .physicallyBased
+        material.diffuse.contents = NSColor(white: 0.82, alpha: 1)
+        material.roughness.contents = 0.75
+        return material
+    }
+
     private nonisolated static func metal() -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
@@ -149,53 +268,87 @@ enum AirPodsModel {
         return material
     }
 
-    /// One bud: a rounded head, a stem dropping from it, a dark speaker grille, a silver
-    /// microphone tip, and on the Pro an ear tip and a shorter stem. `side` is -1 for the left
-    /// bud and 1 for the right, mirroring by position rather than a negative scale, which would
+    /// One bud, shaped like Apple's render: a big bean-shaped head that flows into a thick,
+    /// straight stem under its outer end, black pill vents on the head, a dark ring at the stem's
+    /// tip, and on the Pro a grey silicone ear tip with a dark nozzle pointing inwards. `side` is
+    /// -1 when the ear tip points right; mirroring is by position, since a negative scale would
     /// turn the surfaces inside out for the lighting.
     private nonisolated static func bud(pro: Bool, side: CGFloat) -> SCNNode {
         let bud = SCNNode()
-        let stemLength: CGFloat = pro ? 0.95 : 1.35
+        let inward = -side
+        let stemLength: CGFloat = pro ? 1.0 : 1.25
+        let stemRadius: CGFloat = pro ? 0.17 : 0.15
 
-        let head = SCNNode(geometry: SCNSphere(radius: 0.42))
+        // The head: one large ellipsoid, a smaller one blending its outer end down into the stem.
+        let head = SCNNode(geometry: SCNSphere(radius: 0.5))
         head.geometry?.firstMaterial = plastic()
-        head.scale = SCNVector3(1.0, 0.92, 0.95)
-        head.position = SCNVector3(0, 0.5, 0)
+        head.scale = SCNVector3(1.12, 0.8, 0.86)
+        head.position = SCNVector3(inward * 0.12, 0.62, 0)
         bud.addChildNode(head)
+        let shoulder = SCNNode(geometry: SCNSphere(radius: 0.3))
+        shoulder.geometry?.firstMaterial = plastic()
+        shoulder.scale = SCNVector3(0.85, 1.05, 0.8)
+        shoulder.position = SCNVector3(-inward * 0.2, 0.42, 0)
+        bud.addChildNode(shoulder)
 
+        // The stem, straight down from the shoulder, slightly flattened front to back.
+        let stem = SCNNode(geometry: SCNCapsule(capRadius: stemRadius, height: stemLength))
+        stem.geometry?.firstMaterial = plastic()
+        stem.scale = SCNVector3(1, 1, 0.88)
+        stem.position = SCNVector3(-inward * 0.24, 0.38 - stemLength / 2, 0)
+        bud.addChildNode(stem)
+
+        // The microphone ring at the tip of the stem.
+        let mic = SCNNode(geometry: SCNCylinder(radius: stemRadius * 0.93, height: 0.045))
+        mic.geometry?.firstMaterial = metal()
+        mic.scale = SCNVector3(1, 1, 0.88)
+        mic.position = SCNVector3(-inward * 0.24, 0.38 - stemLength + stemRadius * 0.55, 0)
+        bud.addChildNode(mic)
+        let micEnd = SCNNode(geometry: SCNCylinder(radius: stemRadius * 0.6, height: 0.02))
+        micEnd.geometry?.firstMaterial = matte(0.2)
+        micEnd.position = SCNVector3(-inward * 0.24, 0.38 - stemLength - stemRadius + 0.012, 0)
+        bud.addChildNode(micEnd)
+
+        // Vents: black pills on the head's outer face and top.
+        let vent = SCNNode(geometry: SCNCapsule(capRadius: 0.05, height: 0.2))
+        vent.geometry?.firstMaterial = gloss(0.04)
+        vent.position = SCNVector3(-inward * 0.16, 0.8, 0.33)
+        vent.eulerAngles = SCNVector3(0.45, 0, inward * 0.9)
+        bud.addChildNode(vent)
         if pro {
-            // The ear tip points inwards, towards the other bud.
-            let tip = SCNNode(geometry: SCNSphere(radius: 0.26))
-            tip.geometry?.firstMaterial = matte(0.9)
-            tip.scale = SCNVector3(0.85, 1, 1)
-            tip.position = SCNVector3(-side * 0.36, 0.56, -0.05)
-            bud.addChildNode(tip)
+            let top = SCNNode(geometry: SCNCapsule(capRadius: 0.04, height: 0.14))
+            top.geometry?.firstMaterial = gloss(0.04)
+            top.position = SCNVector3(inward * 0.32, 0.86, 0.2)
+            top.eulerAngles = SCNVector3(0.9, 0, inward * 1.2)
+            bud.addChildNode(top)
         }
 
-        // The dark mesh facing out, on the head's front.
-        let grille = SCNNode(geometry: SCNCylinder(radius: pro ? 0.09 : 0.12, height: 0.02))
-        grille.geometry?.firstMaterial = matte(0.12)
-        grille.eulerAngles.x = .pi / 2
-        grille.position = SCNVector3(side * 0.05, pro ? 0.62 : 0.55, 0.4)
-        bud.addChildNode(grille)
+        if pro {
+            // The ear tip, grey silicone, pointing inwards and a little back, with its nozzle.
+            let tipGroup = SCNNode()
+            tipGroup.position = SCNVector3(inward * 0.5, 0.6, -0.12)
+            tipGroup.eulerAngles = SCNVector3(0, inward * -0.5, inward * -1.2)
+            let tip = SCNNode(geometry: SCNSphere(radius: 0.27))
+            tip.geometry?.firstMaterial = silicone()
+            tip.scale = SCNVector3(1, 0.85, 1)
+            tipGroup.addChildNode(tip)
+            let nozzle = SCNNode(geometry: SCNCylinder(radius: 0.08, height: 0.02))
+            nozzle.geometry?.firstMaterial = matte(0.1)
+            nozzle.position = SCNVector3(0, 0.23, 0)
+            tipGroup.addChildNode(nozzle)
+            bud.addChildNode(tipGroup)
+        } else {
+            // The speaker grille where the bud sits in the ear.
+            let grille = SCNNode(geometry: SCNCylinder(radius: 0.13, height: 0.02))
+            grille.geometry?.firstMaterial = matte(0.12)
+            grille.position = SCNVector3(inward * 0.55, 0.64, -0.05)
+            grille.eulerAngles.z = .pi / 2
+            bud.addChildNode(grille)
+        }
 
-        // The stem hangs from the head, leaning slightly outwards, with the mic at its end.
-        let stemGroup = SCNNode()
-        stemGroup.position = SCNVector3(side * 0.1, 0.45, 0.02)
-        stemGroup.eulerAngles.z = side * 0.12
-        let stem = SCNNode(geometry: SCNCapsule(capRadius: 0.13, height: stemLength))
-        stem.geometry?.firstMaterial = plastic()
-        stem.position = SCNVector3(0, -stemLength / 2, 0)
-        stemGroup.addChildNode(stem)
-        let mic = SCNNode(geometry: SCNCylinder(radius: 0.105, height: 0.05))
-        mic.geometry?.firstMaterial = metal()
-        mic.position = SCNVector3(0, -stemLength + 0.09, 0)
-        stemGroup.addChildNode(mic)
-        bud.addChildNode(stemGroup)
-
-        // Centre the bud vertically between the top of the head and the end of the stem.
-        let top: CGFloat = 0.9
-        let bottom: CGFloat = 0.45 - stemLength
+        // Centre the bud vertically between the top of the head and the tip of the stem.
+        let top: CGFloat = 1.02
+        let bottom: CGFloat = 0.38 - stemLength - stemRadius
         bud.pivot = SCNMatrix4MakeTranslation(0, (top + bottom) / 2, 0)
         return bud
     }
