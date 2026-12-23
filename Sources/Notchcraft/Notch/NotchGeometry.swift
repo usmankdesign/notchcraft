@@ -14,15 +14,15 @@ struct NotchGeometry: Equatable {
     /// Set in Settings › Appearance › Corner roundness, so it can be matched to the display by eye.
     static var screenCornerRadius: CGFloat {
         let value = UserDefaults.standard.double(forKey: "cornerRadius")
-        return value > 0 ? CGFloat(value) : 22
+        return value > 0 ? CGFloat(value) : 28
     }
     /// The closed notch's flare where it meets the top of the screen.
-    static let closedTopRadius: CGFloat = 10
+    static let closedTopRadius: CGFloat = 7
     /// The same radius as the MacBook display's own rounded top corners, so the open notch's
     /// outer curves read as part of the screen's edge.
     static var openTopRadius: CGFloat { screenCornerRadius }
     static let closedBottomRadius: CGFloat = 10
-    static let openBottomRadius: CGFloat = 26
+    static let openBottomRadius: CGFloat = 34
     /// Extra width on each side of the camera when a live activity shows.
     static let activityWing: CGFloat = 40
     static let dropWing: CGFloat = 72
@@ -49,9 +49,12 @@ struct NotchGeometry: Equatable {
         min(1180, max(Self.openContentWidth, (screenFrame.width * 0.64).rounded()))
     }
 
-    func openSize(scale: CGFloat) -> CGSize {
-        CGSize(
-            width: (min(openContentWidth * scale, screenFrame.width - 40)).rounded() + Self.openTopRadius * 2,
+    func openSize(scale: CGFloat, tab: NotchTab? = nil) -> CGSize {
+        // Each panel gets the width its content needs, so Now Playing is compact and Home is wide.
+        let full = openContentWidth * scale
+        let content = tab.map { min(full, $0.preferredWidth * scale) } ?? full
+        return CGSize(
+            width: (min(content, screenFrame.width - 40)).rounded() + Self.openTopRadius * 2,
             height: max((Self.openContentHeight * scale).rounded(), closedSize.height + 176)
         )
     }

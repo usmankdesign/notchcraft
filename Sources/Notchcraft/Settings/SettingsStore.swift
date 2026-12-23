@@ -49,6 +49,18 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         }
     }
 
+    /// How wide the open notch gets on this panel, before the Size setting scales it.
+    var preferredWidth: CGFloat {
+        switch self {
+        case .home, .launch, .shortcuts, .toggles, .system: 1180
+        case .media: 560
+        case .mirror, .timers: 580
+        case .shelf, .notes, .clipboard: 640
+        case .calendar, .agent, .prompter: 700
+        case .translate, .commands: 760
+        }
+    }
+
     static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .commands, .toggles, .system, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
     /// Tabs added after the first release, shown once to people who already set up their tab order.
     static let addedLater: [NotchTab] = [.toggles, .system, .shortcuts, .translate, .prompter]
@@ -384,7 +396,7 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
-            Key.cornerRadius: 22.0,
+            Key.cornerRadius: 28.0,
             Key.tabShortcuts: true,
             Key.widgetDividers: true,
             Key.agentSound: false,
@@ -399,7 +411,7 @@ final class SettingsStore: ObservableObject {
             Key.lockScreenWidgets: false,
             Key.lockScreenWidgetsAtTop: false,
             Key.lyricsEnabled: true,
-            Key.waveUsesArtworkColor: false,
+            Key.waveUsesArtworkColor: true,
             Key.liveAudioLevels: true,
             Key.dictationEnabled: true,
             Key.windowHotkeys: true,
@@ -501,6 +513,11 @@ final class SettingsStore: ObservableObject {
         screenshotsToShelf = d.bool(forKey: Key.screenshotsToShelf)
         downloadActivity = d.bool(forKey: Key.downloadActivity)
         // Rounder corners by default from v4: an untouched 16 pt (the old default) moves up to 22 pt.
+        if !d.bool(forKey: "cornerRadius.v5") {
+            if d.double(forKey: Key.cornerRadius) <= 22 { d.set(28.0, forKey: Key.cornerRadius) }
+            d.set(true, forKey: "cornerRadius.v5")
+            d.set(true, forKey: "cornerRadius.v4")
+        }
         if !d.bool(forKey: "cornerRadius.v4") {
             if d.double(forKey: Key.cornerRadius) <= 16 { d.set(22.0, forKey: Key.cornerRadius) }
             d.set(true, forKey: "cornerRadius.v4")

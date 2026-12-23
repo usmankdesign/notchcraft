@@ -525,8 +525,20 @@ struct ShelfTile: View {
 struct AgentPanel: View {
     @EnvironmentObject private var agents: AgentServer
     @EnvironmentObject private var settings: SettingsStore
+    @ViewState private var section = 0
 
     var body: some View {
+        if agents.queue.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SegmentedPills(options: ["Activity", "Limits"], selection: $section)
+                if section == 0 { requests } else { AILimitsView() }
+            }
+        } else {
+            requests
+        }
+    }
+
+    @ViewBuilder private var requests: some View {
         if let request = agents.queue.first {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
@@ -1076,5 +1088,36 @@ struct ClipboardPanel: View {
                 }
             }
         }
+    }
+}
+
+
+/// Two or three choices in a capsule, like iOS's segmented control in the notch's dark style.
+struct SegmentedPills: View {
+    let options: [String]
+    @Binding var selection: Int
+    @Namespace private var space
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(Array(options.enumerated()), id: \.offset) { index, title in
+                Button { withAnimation(.spring(duration: 0.3, bounce: 0.2)) { selection = index } } label: {
+                    Text(title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(selection == index ? Color.white : Theme.secondary)
+                        .padding(.horizontal, 14)
+                        .frame(height: 26)
+                        .background {
+                            if selection == index {
+                                Capsule().fill(Theme.surfaceStrong).matchedGeometryEffect(id: "pill", in: space)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(Capsule().fill(Theme.surface))
     }
 }

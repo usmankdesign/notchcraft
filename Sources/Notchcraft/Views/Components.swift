@@ -297,23 +297,25 @@ struct EqualizerView: View {
     let isPlaying: Bool
     var tint: Color = Color(white: 0.62)
     var height: CGFloat = 14
+    /// Seven bars like Apple's pill, or four for the compact wave beside the camera.
+    var bars: Int = 7
     @EnvironmentObject private var spectrum: AudioSpectrum
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How tall each bar may get, so the wave keeps Apple's shape: low at the ends, high in the middle.
-    private static let envelope: [Double] = [0.45, 0.72, 0.92, 1.0, 0.9, 0.7, 0.5]
+    private var envelope: [Double] { bars == 4 ? [0.62, 1.0, 0.86, 0.55] : [0.45, 0.72, 0.92, 1.0, 0.9, 0.7, 0.5] }
     /// Which band drives each bar: bass in the middle, treble towards the edges, like a mirrored wave.
-    private static let bandForBar = [5, 3, 1, 0, 2, 4, 6]
+    private var bandForBar: [Int] { bars == 4 ? [3, 0, 1, 5] : [5, 3, 1, 0, 2, 4, 6] }
 
     var body: some View {
         let live = spectrum.bands
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying || reduceMotion || live != nil)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
-            HStack(alignment: .center, spacing: 1.8) {
-                ForEach(0..<7, id: \.self) { index in
+            HStack(alignment: .center, spacing: bars == 4 ? 2.2 : 1.8) {
+                ForEach(0..<bars, id: \.self) { index in
                     Capsule()
                         .fill(tint)
-                        .frame(width: 2, height: barHeight(index, t: t, live: live))
+                        .frame(width: bars == 4 ? 2.6 : 2, height: barHeight(index, t: t, live: live))
                 }
             }
             .frame(height: height, alignment: .center)
@@ -325,10 +327,10 @@ struct EqualizerView: View {
     private func barHeight(_ index: Int, t: TimeInterval, live: [Double]?) -> CGFloat {
         let rest: CGFloat = 2.5
         guard isPlaying, !reduceMotion else { return rest }
-        let envelope = Self.envelope[index]
+        let envelope = self.envelope[index]
         let level: Double
         if let live, live.count == AudioSpectrum.bandCount {
-            level = live[Self.bandForBar[index]]
+            level = live[bandForBar[index]]
         } else {
             // Three unrelated speeds per bar, so it never looks like a loop.
             let i = Double(index)

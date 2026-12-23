@@ -126,6 +126,48 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         }
     }
 
+    /// One line under the pane's big icon, the way iOS Settings explains each page.
+    var blurb: String {
+        switch self {
+        case .general: "Profiles, start at login and the basics."
+        case .appearance: "Corners, glass, size and how the notch looks."
+        case .notch: "Displays, Apple's Dynamic Island and the Lock Screen."
+        case .behavior: "Hover, clicks, gestures and when the notch opens."
+        case .notifications: "Every app's notifications, quiet time and summaries."
+        case .shortcuts: "Keys for the notch, dictation and windows."
+        case .permissions: "What Notchcraft can use, and why."
+        case .activities: "Calls, downloads, AirDrop, recordings and other live events."
+        case .panels: "The panels you see and Home's widgets."
+        case .media: "Now Playing, the music wave and lyrics."
+        case .shelf: "Files you drop on the notch."
+        case .agents: "Approve Claude Code, Codex and scripts from the notch."
+        case .timers: "Focus sessions, breaks and timers."
+        case .launcher: "Apps and folders a click away."
+        case .about: "Version, updates and the open-source project."
+        }
+    }
+
+    /// Extra words each pane can be found by.
+    var keywords: String {
+        switch self {
+        case .general: "login launch profile work personal language"
+        case .appearance: "radius corner roundness glass blur style size theme dark"
+        case .notch: "display monitor island companion lock screen widgets external"
+        case .behavior: "hover delay click haptics scroll gesture close"
+        case .notifications: "whatsapp slack mail message quiet focus full screen summary mute"
+        case .shortcuts: "hotkey keyboard dictation voice window layout half"
+        case .permissions: "accessibility disk access microphone calendar location bluetooth"
+        case .activities: "call timer download airdrop recording bluetooth battery charging"
+        case .panels: "tabs widgets home edit order ai usage"
+        case .media: "music spotify wave spectrum lyrics artwork"
+        case .shelf: "files drop airdrop tray"
+        case .agents: "claude code codex cursor approve limits usage"
+        case .timers: "pomodoro focus break timer"
+        case .launcher: "apps folders launch"
+        case .about: "version update github license"
+        }
+    }
+
     static let groups: [[SettingsPane]] = [
         [.general, .appearance, .notch, .behavior],
         [.activities, .notifications, .panels],
@@ -155,33 +197,61 @@ struct SettingsIcon: View {
 
 struct SettingsView: View {
     @ViewState private var selection: SettingsPane? = .general
+    @ViewState private var query = ""
 
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                ForEach(Array(SettingsPane.groups.enumerated()), id: \.offset) { _, group in
+                if query.isEmpty {
+                    Section {
+                        AppCard().tag(SettingsPane.about)
+                    }
+                }
+                ForEach(Array(filteredGroups.enumerated()), id: \.offset) { _, group in
                     Section {
                         ForEach(group) { pane in
                             Label {
-                                Text(pane.title)
+                                Text(pane.title).font(.system(size: 13))
                             } icon: {
-                                SettingsIcon(symbol: pane.symbol, tint: pane.tint)
+                                SettingsIcon(symbol: pane.symbol, tint: pane.tint, size: 24)
                             }
+                            .padding(.vertical, 2)
                             .tag(pane)
                         }
                     }
                 }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 200, ideal: 215, max: 260)
+            .searchable(text: $query, placement: .sidebar, prompt: "Search")
+            .navigationSplitViewColumnWidth(min: 220, ideal: 240, max: 280)
         } detail: {
-            detail(for: selection ?? .general)
-                .navigationTitle((selection ?? .general).title)
-                .onReceive(NotificationCenter.default.publisher(for: .notchcraftShowPane)) { note in
-                    if let raw = note.object as? String, let pane = SettingsPane(rawValue: raw) { selection = pane }
-                }
+            let pane = selection ?? .general
+            VStack(spacing: 0) {
+                PaneHero(pane: pane)
+                detail(for: pane)
+                    .formStyle(.grouped)
+            }
+            .navigationTitle(pane.title)
+            .onReceive(NotificationCenter.default.publisher(for: .notchcraftShowPane)) { note in
+                if let raw = note.object as? String, let pane = SettingsPane(rawValue: raw) { selection = pane }
+            }
         }
-        .frame(minWidth: 700, minHeight: 480)
+        .frame(minWidth: 740, minHeight: 520)
+        .onChange(of: query) { _, text in
+            // Jump to the first match as you type, like iOS's Settings search.
+            if !text.isEmpty, let first = filteredGroups.first?.first { selection = first }
+        }
+    }
+
+    private var filteredGroups: [[SettingsPane]] {
+        let words = query.lowercased().split(separator: " ")
+        guard !words.isEmpty else { return SettingsPane.groups }
+        return SettingsPane.groups
+            .map { group in group.filter { pane in
+                let text = (pane.title + " " + pane.blurb + " " + pane.keywords).lowercased()
+                return words.allSatisfy { text.contains($0) }
+            } }
+            .filter { !$0.isEmpty }
     }
 
     @ViewBuilder
@@ -206,6 +276,47 @@ struct SettingsView: View {
     }
 }
 
+/// The card at the top of the sidebar, like the Apple Account row in iOS Settings.
+struct AppCard: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 42, height: 42)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(AppInfo.name).font(.system(size: 14, weight: .semibold))
+                Text("Open source · " + AppInfo.version.replacingOccurrences(of: "Version ", with: "v"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .padding(.vertical, 6)
+    }
+}
+
+/// The top of each pane: a big icon, its name and one line about it, as iOS Settings opens its pages.
+struct PaneHero: View {
+    let pane: SettingsPane
+
+    var body: some View {
+        VStack(spacing: 8) {
+            SettingsIcon(symbol: pane.symbol, tint: pane.tint, size: 54)
+                .shadow(color: pane.tint.opacity(0.35), radius: 8, y: 3)
+            Text(pane.title).font(.system(size: 20, weight: .bold))
+            Text(pane.blurb)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 18)
+        .padding(.bottom, 4)
+        .id(pane)
+        .transition(.opacity)
+    }
+}
+
 /// A row label with a small icon tile, as in System Settings lists.
 struct IconRow: View {
     let title: String
@@ -216,7 +327,7 @@ struct IconRow: View {
         Label {
             Text(title)
         } icon: {
-            SettingsIcon(symbol: symbol, tint: tint, size: 20)
+            SettingsIcon(symbol: symbol, tint: tint, size: 24)
         }
     }
 }

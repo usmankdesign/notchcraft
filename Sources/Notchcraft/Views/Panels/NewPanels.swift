@@ -355,3 +355,108 @@ private struct ReorderDelegate: DropDelegate {
         return true
     }
 }
+
+// MARK: - AI limits
+
+/// Each coding agent's limits as rings, like Apple's Activity rings: how much is left, when it resets,
+/// and a colour that turns orange then red as you get close. Read from the agents' own local logs.
+struct AILimitsView: View {
+    @EnvironmentObject private var usage: AIUsage
+
+    var body: some View {
+        if !usage.hasAnything {
+            EmptyStateView(symbol: "gauge.with.dots.needle.33percent", title: "No limits to show yet", message: "Use Claude Code or Codex on this Mac and how much is left shows here, with when it resets.") {
+                Button("Check Again") { usage.refresh() }.buttonStyle(PillButtonStyle())
+            }
+        } else {
+            HStack(alignment: .top, spacing: 26) {
+                Spacer(minLength: 0)
+                if let claude = usage.claude {
+                    let total = 5.0 * 3600
+                    let left = max(0, claude.endsAt.timeIntervalSinceNow)
+                    LimitRing(
+                        title: "Claude Code",
+                        glyph: "asterisk",
+                        brand: Color(red: 0.85, green: 0.47, blue: 0.34),
+                        fraction: left / total,
+                        headline: AIUsageWidget.tokens(claude.tokens) + " tokens",
+                        detail: "Window ends " + claude.endsAt.formatted(date: .omitted, time: .shortened),
+                        caption: "\(claude.messages) messages this window",
+                        warns: false
+                    )
+                }
+                ForEach(usage.codex, id: \.label) { limit in
+                    let left = max(0, 100 - limit.usedPercent)
+                    LimitRing(
+                        title: "Codex · \(limit.label)",
+                        glyph: "chevron.left.forwardslash.chevron.right",
+                        brand: Color(white: 0.9),
+                        fraction: left / 100,
+                        headline: "\(Int(left.rounded()))% left",
+                        detail: limit.resetsAt.map { "Resets " + AIUsageWidget.relative($0) } ?? "",
+                        caption: nil,
+                        warns: true
+                    )
+                }
+                Spacer(minLength: 0)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if let read = usage.lastRead {
+                    Button { usage.refresh() } label: {
+                        Label("Updated " + read.formatted(date: .omitted, time: .shortened), systemImage: "arrow.clockwise")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(Theme.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .onAppear { usage.refresh() }
+        }
+    }
+}
+
+private struct LimitRing: View {
+    let title: String
+    let glyph: String
+    let brand: Color
+    /// What's left, 0...1.
+    let fraction: Double
+    let headline: String
+    let detail: String
+    let caption: String?
+    /// Whether the ring turns orange and red as it runs low (a time window doesn't).
+    let warns: Bool
+    @ViewState private var shown: Double = 0
+
+    private var tint: Color {
+        guard warns else { return brand }
+        return fraction < 0.15 ? Theme.red : fraction < 0.35 ? Theme.orange : Theme.mint
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                Circle().stroke(tint.opacity(0.16), lineWidth: 7)
+                Circle()
+                    .trim(from: 0, to: shown)
+                    .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: tint.opacity(0.45), radius: 6)
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(brand.opacity(0.18))
+                    .frame(width: 38, height: 38)
+                    .overlay(Image(systemName: glyph).font(.system(size: 17, weight: .bold)).foregroundStyle(brand))
+            }
+            .frame(width: 76, height: 76)
+            VStack(spacing: 2) {
+                Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text(headline).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(tint).monospacedDigit()
+                if !detail.isEmpty { Text(detail).font(.system(size: 10)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+                if let caption { Text(caption).font(.system(size: 10)).foregroundStyle(Theme.tertiary).lineLimit(1) }
+            }
+            .frame(width: 140)
+        }
+        .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.15)) { shown = fraction } }
+        .onChange(of: fraction) { _, value in withAnimation(.spring(duration: 0.6)) { shown = value } }
+    }
+}

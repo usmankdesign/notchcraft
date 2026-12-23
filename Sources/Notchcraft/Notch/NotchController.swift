@@ -169,6 +169,17 @@ final class NotchController {
         if vm.isHovering != hovering {
             withAnimation(.spring(duration: 0.3, bounce: 0.35)) { vm.isHovering = hovering }
         }
+        // The music wave on the right is a control of its own: hovering it shows play/pause
+        // and keeps the notch closed, like the reference apps.
+        let onWave = hovering && !dragging && isOverMediaWave(point)
+        if vm.isHoveringMediaControl != onWave {
+            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { vm.isHoveringMediaControl = onWave }
+        }
+        if onWave {
+            openTask?.cancel()
+            openTask = nil
+            return
+        }
 
         if inside {
             cancelClose()
@@ -195,6 +206,13 @@ final class NotchController {
                 }
             }
         }
+    }
+
+    private func isOverMediaWave(_ point: NSPoint) -> Bool {
+        guard case .media = vm.liveActivity else { return false }
+        let rect = vm.geometry.rectOnScreen(size: vm.closedSize)
+        let cameraEdge = rect.midX + vm.baseSize.width / 2
+        return point.x > cameraEdge && point.x <= rect.maxX + 8 && point.y >= rect.minY - 4
     }
 
     /// While a text field in the notch is being edited, leaving with the pointer doesn't close it.

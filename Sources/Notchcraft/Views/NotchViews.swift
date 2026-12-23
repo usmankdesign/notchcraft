@@ -50,6 +50,7 @@ struct NotchRootView: View {
 
     var body: some View {
         let size = vm.currentSize
+        // The open notch widens or narrows to fit each panel, like Apple's own expansions.
         let shape = NotchShape(
             topRadius: vm.isOpen ? NotchGeometry.openTopRadius : NotchGeometry.closedTopRadius,
             bottomRadius: vm.isOpen ? NotchGeometry.openBottomRadius : bottomRadius
@@ -353,7 +354,31 @@ struct ClosedNotchView: View {
         case .meeting(let minutes):
             Text("\(minutes)m").monospacedDigit().foregroundStyle(Theme.accent)
         case .media:
-            EqualizerView(isPlaying: media.isPlaying, tint: vm.services.settings.waveUsesArtworkColor ? media.artworkTint : Color(white: 0.62))
+            ZStack {
+                if vm.isHoveringMediaControl {
+                    // Hovering the wave turns it into play/pause, without opening the notch.
+                    Button { media.playPause() } label: {
+                        Image(systemName: media.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .contentTransition(.symbolEffect(.replace))
+                            .frame(width: 24, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .transition(.blurReplace.combined(with: .scale(scale: 0.7)))
+                } else {
+                    EqualizerView(
+                        isPlaying: media.isPlaying,
+                        tint: vm.services.settings.waveUsesArtworkColor ? media.artworkTint : Color(white: 0.62),
+                        height: 11,
+                        bars: 4
+                    )
+                    .transition(.blurReplace)
+                }
+            }
+            .frame(width: 24)
+            .animation(.spring(duration: 0.3, bounce: 0.3), value: vm.isHoveringMediaControl)
         case .app(let activity):
             AppActivityTrailing(activity: activity, now: activities.tick)
         case .lowBattery(let level):
@@ -532,6 +557,17 @@ struct ExpandedNotchView: View {
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .help("More panels")
+                }
+                if vm.tab == .home {
+                    IconButton(
+                        symbol: vm.isEditingWidgets ? "checkmark" : "slider.horizontal.3",
+                        label: vm.isEditingWidgets ? "Done" : "Edit widgets",
+                        size: 26,
+                        tint: vm.isEditingWidgets ? Theme.mint : .white
+                    ) {
+                        vm.isPinned = !vm.isEditingWidgets
+                        withAnimation(.spring(duration: 0.35)) { vm.isEditingWidgets.toggle() }
+                    }
                 }
                 IconButton(
                     symbol: vm.isPinned ? "pin.fill" : "pin",

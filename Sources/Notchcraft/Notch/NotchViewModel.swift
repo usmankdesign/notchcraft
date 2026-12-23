@@ -53,6 +53,8 @@ final class NotchViewModel: ObservableObject {
     @Published var isFileDragging = false
     /// The pointer is on the closed notch: it swells slightly, like a button under a finger.
     @Published var isHovering = false
+    /// The pointer is over the music wave in the closed notch, which then shows play/pause.
+    @Published var isHoveringMediaControl = false
     /// Home is showing the drag-to-arrange widget editor.
     @Published var isEditingWidgets = false
 
@@ -148,7 +150,8 @@ final class NotchViewModel: ObservableObject {
 
     var closedSize: CGSize {
         let base = baseSize
-        let swell: CGFloat = isHovering ? 1 : 0
+        // Hovering the music wave grows the notch a touch more, to show a play/pause button there.
+        let swell: CGFloat = isHoveringMediaControl ? 1.6 : (isHovering ? 1 : 0)
         let activity = liveActivity
         var wing = max(activity.wing, measuredWing(for: activity))
         // The green and orange privacy dots sit after the trailing content, so make room for them too.
@@ -164,7 +167,7 @@ final class NotchViewModel: ObservableObject {
     var bubbleDiameter: CGFloat { baseSize.height }
 
     var openSize: CGSize {
-        geometry.openSize(scale: services.settings.size.scale)
+        geometry.openSize(scale: services.settings.size.scale, tab: isEditingWidgets ? .home : tab)
     }
 
     var currentSize: CGSize {
@@ -248,7 +251,7 @@ final class NotchViewModel: ObservableObject {
         case .none, .banner: return 0
         case .hud: return 58 + 7 + 22 + inset
         case .drop: return Self.width("Drop") + inset
-        case .media: return 26 + inset
+        case .media: return 24 + inset
         case .agent(let count): return Self.width("\(count)") + 14 + inset
         case .notice(let notice): return min(170, Self.width(notice.title)) + inset
         case .focus: return Self.width(Self.clockTemplate(services.focus.remaining)) + inset
