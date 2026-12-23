@@ -145,7 +145,7 @@ final class SpotlightSearch: ObservableObject {
             // Spotlight's own query, off the main thread so typing never stalls.
             let paths = await Task.detached(priority: .userInitiated) {
                 Self.spotlightPaths(words: words, folder: folder, limit: 1500)
-                    .filter { Self.isWanted($0) && (folder.map { f in $0.hasPrefix(f + "/") } ?? true) }
+                    .filter { path in Self.isWanted(path) && (folder.map { path.hasPrefix($0 + "/") } ?? true) }
                     .prefix(250)
                     .map { $0 }
             }.value
