@@ -68,6 +68,7 @@ final class Services {
         events.start()
         activities.start()
         airDrop.start()
+        AirPodsModel.warmUp()
         clipboard.setEnabled(settings.clipboardEnabled)
         if settings.agentServerEnabled {
             agents.start(port: settings.agentPort)

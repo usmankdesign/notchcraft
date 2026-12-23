@@ -932,6 +932,17 @@ struct SpinningDeviceGlyph: View {
     @ViewState private var start = Date()
 
     var body: some View {
+        if let kind = AirPodsModel.kind(for: symbol) {
+            // AirPods turn in real 3D, like the iPhone's Dynamic Island.
+            AirPods3DView(kind: kind)
+                .frame(width: 30, height: 30)
+                .frame(width: 22, height: 22)
+        } else {
+            flatTurn
+        }
+    }
+
+    private var flatTurn: some View {
         // Driven by the clock rather than a repeating animation, which would also loop the
         // glyph's position while the notch grows around it.
         TimelineView(.animation) { context in
