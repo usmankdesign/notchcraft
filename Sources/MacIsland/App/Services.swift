@@ -24,6 +24,7 @@ final class Services {
     let shortcuts = ShortcutsStore()
     let reminders = RemindersStore()
     let batteries = DeviceBatteries()
+    let connections = DeviceConnections()
     let mirror: NotificationMirror
     let spectrum = AudioSpectrum()
     let aiUsage = AIUsage()
@@ -87,6 +88,12 @@ final class Services {
         }
         events.onNotice = { title, detail, symbol, tint, style, image, file in
             notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, fileURL: file, seconds: style == .banner ? 4 : 2)
+        }
+        events.onDevice = { [connections] name, symbol in
+            connections.show(name: name, symbol: symbol)
+        }
+        activities.onDevice = { [connections] name, symbol, battery in
+            connections.show(name: name, symbol: symbol, battery: battery)
         }
         activities.onNotice = { title, detail, symbol, tint, style, image in
             // Device banners (a keyboard or mouse connecting) are interruptions; quick compact ones are not.

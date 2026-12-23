@@ -33,6 +33,7 @@ struct NotchContainerView: View {
             .environmentObject(services.lyrics)
             .environmentObject(services.dictation)
             .environmentObject(services.airDrop)
+            .environmentObject(services.connections)
     }
 }
 
@@ -49,6 +50,7 @@ struct NotchRootView: View {
     @EnvironmentObject private var notices: NoticeCenter
     @EnvironmentObject private var events: SystemEvents
     @EnvironmentObject private var airDrop: AirDropRequests
+    @EnvironmentObject private var connections: DeviceConnections
 
     var body: some View {
         let size = vm.currentSize
@@ -329,6 +331,9 @@ struct ClosedNotchView: View {
                 .symbolEffect(.bounce, value: notice.id)
         case .banner:
             EmptyView()
+        case .device(let connection):
+            SpinningDeviceGlyph(symbol: connection.symbol)
+                .id(connection.id)
         case .airdrop:
             Image(nsImage: AirDropRequests.airDropIcon)
                 .resizable()
@@ -386,6 +391,8 @@ struct ClosedNotchView: View {
                 .frame(maxWidth: 118, alignment: .trailing)
         case .banner, .airdrop:
             EmptyView()
+        case .device(let connection):
+            DeviceBatteryRing(connection: connection)
         case .drop:
             Text("Drop").foregroundStyle(Theme.accent)
         case .agent(let count):
@@ -464,6 +471,7 @@ struct ClosedNotchView: View {
         case .hud(let hud): hud.kind == .ringer ? (hud.muted ? "Silent" : "Ring") : "\(hud.kind == .volume ? "Volume" : "Brightness") \(Int(hud.level * 100)) percent"
         case .notice(let notice): notice.title
         case .airdrop(let request): "AirDrop from \(request.sender)"
+        case .device(let connection): connection.battery.map { "\(connection.name) connected, \($0) percent" } ?? "\(connection.name) connected"
         case .banner(let notice): [notice.title, notice.detail].compactMap { $0 }.joined(separator: ", ")
         case .drop: "Drop files to add them to the shelf"
         case .agent(let count): "\(count) agent request waiting"
@@ -915,5 +923,62 @@ struct AirDropCard: View {
         }
         .foregroundStyle(.white)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// The device turning in place, like the AirPods when you open the case near an iPhone.
+struct SpinningDeviceGlyph: View {
+    let symbol: String
+    @ViewState private var angle: Double = 0
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: 17, weight: .medium))
+            .foregroundStyle(.white)
+            .frame(width: 22, height: 22)
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.45)
+            .onAppear {
+                withAnimation(.linear(duration: 2.6).repeatForever(autoreverses: false)) { angle = 360 }
+            }
+    }
+}
+
+/// The battery ring on the right: it fills to the level once the device reports it, green, red
+/// when low; until then it turns while the level is looked up.
+struct DeviceBatteryRing: View {
+    let connection: DeviceConnections.Connection
+    @ViewState private var shown: Double = 0
+    @ViewState private var spin = false
+
+    var body: some View {
+        ZStack {
+            if let level = connection.battery {
+                let tint: Color = level <= 20 ? Color(red: 1, green: 0.27, blue: 0.23) : Color(red: 0.2, green: 0.84, blue: 0.29)
+                ProgressRing(progress: shown, tint: tint, lineWidth: 2.6)
+                    .onAppear { fill(to: level) }
+                    .onChange(of: level) { _, value in fill(to: value) }
+                    .help("\(level)%")
+            } else if connection.batteryChecked {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 17))
+                    .foregroundStyle(Color(red: 0.2, green: 0.84, blue: 0.29))
+                    .transition(.scale.combined(with: .opacity))
+            } else {
+                Circle()
+                    .trim(from: 0, to: 0.22)
+                    .stroke(Color(red: 0.2, green: 0.84, blue: 0.29), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+                    .rotationEffect(.degrees(spin ? 360 : 0))
+                    .onAppear {
+                        withAnimation(.linear(duration: 0.9).repeatForever(autoreverses: false)) { spin = true }
+                    }
+            }
+        }
+        .frame(width: 20, height: 20)
+        .frame(width: 22, height: 22)
+        .animation(.spring(duration: 0.4, bounce: 0.3), value: connection.batteryChecked)
+    }
+
+    private func fill(to level: Int) {
+        withAnimation(.spring(duration: 0.9, bounce: 0.15)) { shown = Double(level) / 100 }
     }
 }

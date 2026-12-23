@@ -22,10 +22,12 @@ enum LiveActivity: Equatable {
     case lowBattery(Int)
     /// Someone nearby is sending something by AirDrop: who, what, and Decline or Accept.
     case airdrop(AirDropRequests.Request)
+    /// A device connecting: it turns on the left, its battery ring fills on the right.
+    case device(DeviceConnections.Connection)
 
     var isAlert: Bool {
         switch self {
-        case .hud, .notice, .banner, .drop, .airdrop: true
+        case .hud, .notice, .banner, .drop, .airdrop, .device: true
         default: false
         }
     }
@@ -38,6 +40,7 @@ enum LiveActivity: Equatable {
         case .notice: 132
         case .banner: 150
         case .airdrop: 0
+        case .device: 0
         case .drop: 72
         case .timer, .focus: 48
         case .app(let activity): activity.startedAt != nil || activity.endsAt != nil ? 54 : 46
@@ -104,6 +107,7 @@ final class NotchViewModel: ObservableObject {
     private var alert: LiveActivity? {
         if let request = services.airDrop.request { return .airdrop(request) }
         if let hud = services.system.hud { return .hud(hud) }
+        if let connection = services.connections.current { return .device(connection) }
         if let notice = services.notices.current {
             return notice.style == .banner ? .banner(notice) : .notice(notice)
         }
@@ -273,6 +277,7 @@ final class NotchViewModel: ObservableObject {
         case .focus, .timer: open(tab: .timers)
         case .meeting: open(tab: .calendar)
         case .airdrop: break
+        case .device: open(tab: .system)
         case .app(let activity):
             if let url = activity.url {
                 NSWorkspace.shared.open(url)
@@ -316,6 +321,7 @@ final class NotchViewModel: ObservableObject {
         let inset = ClosedNotchView.edgeMargin * 2
         switch activity {
         case .none, .banner, .airdrop: return 0
+        case .device: return 22 + inset
         case .hud(let hud) where hud.kind == .ringer:
             return max(18, Self.width(hud.muted ? "Silent" : "Ring")) + inset
         case .hud: return 58 + 7 + 22 + inset

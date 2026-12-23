@@ -45,6 +45,11 @@ final class AirDropRequests: ObservableObject {
     private var previewUntil: Date?
 
     /// A made-up request, to check the card without anyone sending anything.
+    func endPreview() {
+        previewUntil = nil
+        request = nil
+    }
+
     func preview(seconds: Double = 8) {
         alert = nil
         previewUntil = Date().addingTimeInterval(seconds)

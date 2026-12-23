@@ -212,6 +212,8 @@ final class AppCoordinator {
             }
         case "update":
             services.updater.update()
+        case "device-preview":
+            services.connections.show(name: "AirPods Pro", symbol: "airpodspro", battery: 82)
         case "airdrop-preview":
             services.airDrop.preview()
         case "search":

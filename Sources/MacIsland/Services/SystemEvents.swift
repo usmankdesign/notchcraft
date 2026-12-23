@@ -15,6 +15,8 @@ final class SystemEvents: ObservableObject {
     @Published private(set) var microphoneInUse = false
 
     var onNotice: ((String, String?, String, NoticeCenter.NoticeTint, NoticeCenter.Style, NSImage?, URL?) -> Void)?
+    /// Bluetooth headphones becoming the output: the connection island, not a banner.
+    var onDevice: ((String, String) -> Void)?
     var onNewFile: ((URL) -> Void)?
 
     private let settings: SettingsStore
@@ -133,6 +135,10 @@ final class SystemEvents: ObservableObject {
         else if lower.contains("display") || lower.contains("tv") || lower.contains("hdmi") { symbol = "tv" }
         else if Self.transportType(device) == kAudioDeviceTransportTypeAirPlay { symbol = "airplayaudio" }
         else { symbol = "speaker.wave.2.fill" }
+        if Self.transportType(device) == kAudioDeviceTransportTypeBluetooth || ["airpods", "airpodspro", "airpodsmax", "headphones"].contains(symbol) {
+            onDevice?(name, symbol)
+            return
+        }
         notice(name, "Connected", symbol, .white, .banner)
     }
 

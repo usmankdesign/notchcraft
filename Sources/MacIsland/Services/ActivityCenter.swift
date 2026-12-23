@@ -55,6 +55,8 @@ final class ActivityCenter: ObservableObject {
     private var timer: Timer?
     private var callStarts: [String: Date] = [:]
     private var downloadSamples: [String: (bytes: Int64, at: Date)] = [:]
+    /// A Bluetooth device connecting: name, symbol, battery when known.
+    var onDevice: ((String, String, Int?) -> Void)?
     private var bluetooth: BluetoothWatcher?
     private var btLastDisconnect: [String: Date] = [:]
     private var btLastShown: [String: Date] = [:]
@@ -341,9 +343,10 @@ final class ActivityCenter: ObservableObject {
 
     private func bluetoothChanged(name: String, connected: Bool, kind: BluetoothWatcher.Kind, battery: Int?) {
         guard settings.bluetoothActivity, Date().timeIntervalSince(startedAt) > 3 else { return }
-        // Headphones already get a banner from the audio-output change. Phones, watches and unnamed
-        // devices reconnect quietly every few minutes for Handoff and the like, so they never get one.
-        if kind == .audio || kind == .phone || kind == .other { return }
+        // Phones, watches and unnamed devices reconnect quietly every few minutes for Handoff and the
+        // like, so they never get one. Headphones may also come from the audio-output change; the
+        // connection island shows each device once either way.
+        if kind == .phone || kind == .other { return }
         let lowered = name.lowercased()
         if name.isEmpty || lowered == "bluetooth device" || lowered.contains("watch") || lowered.contains("iphone") || lowered.contains("ipad") { return }
         // Only announce a device that was away for at least two minutes, so flaky links stay quiet.
@@ -356,10 +359,8 @@ final class ActivityCenter: ObservableObject {
             btLastDisconnect[name] = now
             return
         }
-        let symbol = DeviceBatteries.Device(name: name, kind: "\(kind)").symbol
-        var detail = "Connected"
-        if let battery { detail += " · \(battery)%" }
-        onNotice?(name, detail, symbol, .blue, .banner, nil)
+        let symbol = DeviceBatteries.Device(name: name, kind: kind == .audio ? "headphones" : "\(kind)").symbol
+        onDevice?(name, symbol, battery)
     }
 
     private func screensChanged() {

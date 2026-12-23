@@ -319,6 +319,10 @@ final class NotchController {
         services.airDrop.preview(seconds: 4)
         try? await Task.sleep(for: .milliseconds(1200))
         save("91-airdrop")
+        services.airDrop.endPreview()
+        services.connections.show(name: "Preview AirPods Pro \(Int(Date().timeIntervalSince1970))", symbol: "airpodspro", battery: 82)
+        try? await Task.sleep(for: .milliseconds(1400))
+        save("92-device")
         vm.isPinned = wasPinned
         close()
     }
