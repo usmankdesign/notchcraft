@@ -529,8 +529,12 @@ struct AgentPanel: View {
 
     var body: some View {
         if agents.queue.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                SegmentedPills(options: ["Activity", "Limits"], selection: $section)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    SegmentedPills(options: ["Activity", "Limits"], selection: $section)
+                    Spacer()
+                    if section == 1 { AIUsageUpdatedButton() }
+                }
                 if section == 0 { requests } else { AILimitsView() }
             }
         } else {

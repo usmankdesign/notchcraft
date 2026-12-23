@@ -369,7 +369,7 @@ struct AILimitsView: View {
                 Button("Check Again") { usage.refresh() }.buttonStyle(PillButtonStyle())
             }
         } else {
-            HStack(alignment: .top, spacing: 26) {
+            HStack(alignment: .top, spacing: 30) {
                 Spacer(minLength: 0)
                 if usage.claudeInstalled || usage.claude != nil {
                     let window = usage.claude
@@ -379,7 +379,7 @@ struct AILimitsView: View {
                         brand: Color(red: 0.85, green: 0.47, blue: 0.34),
                         fraction: window.map { max(0, $0.endsAt.timeIntervalSinceNow) / (5 * 3600) } ?? (usage.claudeRunning ? 1 : 0.0001),
                         headline: usage.claudeRunning ? "Running" : (window == nil ? "Idle" : "Window open"),
-                        detail: window.map { AIUsageWidget.tokens($0.tokens) + " tokens · ends " + $0.endsAt.formatted(date: .omitted, time: .shortened) } ?? "No use in the last 5 hours",
+                        detail: window.map { AIUsageWidget.tokens($0.tokens) + " tokens · ends " + $0.endsAt.formatted(date: .omitted, time: .shortened) } ?? (usage.claudeRunning ? "Active now" : "No use in the last 5 hours"),
                         caption: nil,
                         warns: false,
                         dimmed: !usage.claudeRunning && window == nil
@@ -413,16 +413,6 @@ struct AILimitsView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .overlay(alignment: .bottomTrailing) {
-                if let read = usage.lastRead {
-                    Button { usage.refresh() } label: {
-                        Label("Updated " + read.formatted(date: .omitted, time: .shortened), systemImage: "arrow.clockwise")
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(Theme.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
             .onAppear { usage.refresh() }
         }
     }
@@ -448,20 +438,20 @@ private struct LimitRing: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             ZStack {
-                Circle().stroke(tint.opacity(0.16), lineWidth: 7)
+                Circle().stroke(tint.opacity(0.16), lineWidth: 6)
                 Circle()
                     .trim(from: 0, to: shown)
-                    .stroke(tint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .stroke(tint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .shadow(color: tint.opacity(0.45), radius: 6)
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .fill(brand.opacity(0.18))
-                    .frame(width: 38, height: 38)
-                    .overlay(Image(systemName: glyph).font(.system(size: 17, weight: .bold)).foregroundStyle(brand))
+                    .frame(width: 32, height: 32)
+                    .overlay(Image(systemName: glyph).font(.system(size: 15, weight: .bold)).foregroundStyle(brand))
             }
-            .frame(width: 76, height: 76)
+            .frame(width: 62, height: 62)
             .opacity(dimmed ? 0.55 : 1)
             VStack(spacing: 2) {
                 Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
@@ -473,5 +463,23 @@ private struct LimitRing: View {
         }
         .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.15)) { shown = fraction } }
         .onChange(of: fraction) { _, value in withAnimation(.spring(duration: 0.6)) { shown = value } }
+    }
+}
+
+
+/// "Updated 17:11" with a refresh arrow, beside the Activity / Limits switch.
+struct AIUsageUpdatedButton: View {
+    @EnvironmentObject private var usage: AIUsage
+
+    var body: some View {
+        if let read = usage.lastRead {
+            Button { usage.refresh() } label: {
+                Label("Updated " + read.formatted(date: .omitted, time: .shortened), systemImage: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.tertiary)
+            }
+            .buttonStyle(.plain)
+            .help("Check limits again")
+        }
     }
 }
