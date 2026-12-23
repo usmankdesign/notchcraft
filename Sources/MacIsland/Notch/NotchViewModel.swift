@@ -299,8 +299,21 @@ final class NotchViewModel: ObservableObject {
     /// How far the closed notch has to reach on each side of the camera to fit what the activity
     /// shows, so a call clock, a countdown or a title never wraps or gets cut.
     func measuredWing(for activity: LiveActivity) -> CGFloat {
-        // Equal space on both sides of each wing's content: 10 pt to the outer edge and 10 pt to the camera.
-        let inset: CGFloat = 20
+        let content = measuredContent(for: activity)
+        guard content > 0 else { return 0 }
+        // Never narrower than a leading icon, whichever side is wider decides.
+        return max(content, Self.wing(fitting: 20))
+    }
+
+    /// The one sizing rule for everything that grows the closed notch sideways, now and later:
+    /// both wings are as wide as the wider side's content plus the same margin on each side of it
+    /// (10 pt to the outer edge, 10 pt to the camera); the narrower side keeps 10 pt from its edge.
+    static func wing(fitting widths: CGFloat...) -> CGFloat {
+        (widths.max() ?? 0) + ClosedNotchView.edgeMargin * 2
+    }
+
+    private func measuredContent(for activity: LiveActivity) -> CGFloat {
+        let inset = ClosedNotchView.edgeMargin * 2
         switch activity {
         case .none, .banner, .airdrop: return 0
         case .hud(let hud) where hud.kind == .ringer:

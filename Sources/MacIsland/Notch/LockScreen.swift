@@ -254,6 +254,10 @@ struct LockNotchView: View {
     var body: some View {
         GeometryReader { proxy in
             let closed = state.cameraWidth + NotchGeometry.closedTopRadius * 2
+            let word = state.unlocked ? "Unlocked" : "Locked"
+            // Same rule as every other closed-notch activity: wings fit the wider side plus equal margins.
+            let wing = NotchViewModel.wing(fitting: 14, NotchViewModel.width(word))
+            let margin = NotchGeometry.closedTopRadius + ClosedNotchView.edgeMargin
             ZStack(alignment: .leading) {
                 NotchShape(topRadius: NotchGeometry.closedTopRadius, bottomRadius: NotchGeometry.closedBottomRadius)
                     .fill(Color.black)
@@ -261,22 +265,23 @@ struct LockNotchView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .contentTransition(.symbolEffect(.replace))
-                    .padding(.leading, NotchGeometry.closedTopRadius + 13)
+                    .frame(width: 14)
+                    .padding(.leading, margin)
                     .opacity(state.shown ? 1 : 0)
                     .scaleEffect(state.shown ? 1 : 0.5)
                 // The word sits right of the camera, the same distance from the right edge as the padlock is from the left.
-                Text(state.unlocked ? "Unlocked" : "Locked")
-                    .font(.system(size: 12, weight: .semibold))
+                Text(word)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .fixedSize()
                     .contentTransition(.interpolate)
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(.trailing, NotchGeometry.closedTopRadius + 13)
+                    .padding(.trailing, margin)
                     .opacity(state.shown ? 1 : 0)
                     .scaleEffect(state.shown ? 1 : 0.5, anchor: .trailing)
             }
-            .frame(width: state.shown ? proxy.size.width : closed, height: proxy.size.height)
+            .frame(width: state.shown ? min(proxy.size.width, closed + wing * 2) : closed, height: proxy.size.height)
             .frame(maxWidth: .infinity)
             // Invisible when idle, so the window can wait above the Lock Screen without showing.
             .opacity(state.visible ? 1 : 0)
