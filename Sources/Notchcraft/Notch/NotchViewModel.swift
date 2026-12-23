@@ -72,7 +72,7 @@ final class NotchViewModel: ObservableObject {
     static let peekExtraHeight: CGFloat = 15
     static let waveHoverExtraHeight: CGFloat = 8
     /// The spring for switching panels: quick, with a little overshoot, like NotchNook's.
-    static let tabSpring = Animation.spring(duration: 0.58, bounce: 0.22)
+    static let tabSpring = Animation.spring(duration: 0.45, bounce: 0.14, blendDuration: 0.25)
 
     var showsMediaPeek: Bool {
         guard isHovering, !isHoveringMediaControl, !isOpen, case .media = liveActivity else { return false }
@@ -207,7 +207,7 @@ final class NotchViewModel: ObservableObject {
     var animation: Animation {
         NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             ? .easeOut(duration: 0.15)
-            : .spring(duration: 0.62, bounce: 0.24)
+            : .spring(duration: 0.5, bounce: 0.18, blendDuration: 0.3)
     }
 
     var visibleTabs: [NotchTab] { services.settings.tabs }
