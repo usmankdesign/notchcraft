@@ -34,6 +34,7 @@ struct NotchContainerView: View {
             .environmentObject(services.dictation)
             .environmentObject(services.airDrop)
             .environmentObject(services.connections)
+            .environmentObject(services.power)
     }
 }
 
@@ -51,6 +52,7 @@ struct NotchRootView: View {
     @EnvironmentObject private var events: SystemEvents
     @EnvironmentObject private var airDrop: AirDropRequests
     @EnvironmentObject private var connections: DeviceConnections
+    @EnvironmentObject private var power: PowerAlerts
 
     var body: some View {
         let size = vm.currentSize
@@ -154,6 +156,7 @@ struct NotchRootView: View {
     private var bottomRadius: CGFloat {
         if case .banner = vm.liveActivity { return 22 }
         if case .airdrop = vm.liveActivity { return 30 }
+        if case .power(let alert) = vm.liveActivity, alert.offersLowPower { return 20 }
         return NotchGeometry.closedBottomRadius
     }
 }
@@ -285,6 +288,15 @@ struct ClosedNotchView: View {
                     .offset(y: -2)
                     .transition(.blurReplace.combined(with: .opacity))
             }
+            if case .power(let alert) = activity, alert.offersLowPower {
+                Text(NotchViewModel.lowPowerLine)
+                    .font(.system(size: 12, weight: .regular, design: .rounded))
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(height: NotchViewModel.lowPowerExtraHeight, alignment: .top)
+                    .transition(.blurReplace)
+            }
             if case .airdrop(let request) = activity {
                 AirDropCard(request: request)
                     .padding(.horizontal, 14)
@@ -331,6 +343,13 @@ struct ClosedNotchView: View {
                 .symbolEffect(.bounce, value: notice.id)
         case .banner:
             EmptyView()
+        case .power(let alert):
+            switch alert.kind {
+            case .charging:
+                Text("Charging").foregroundStyle(.white)
+            case .low:
+                PowerBattery(level: alert.level, charging: false)
+            }
         case .device(let connection):
             SpinningDeviceGlyph(symbol: connection.symbol)
                 .id(connection.id)
@@ -393,6 +412,18 @@ struct ClosedNotchView: View {
             EmptyView()
         case .device(let connection):
             DeviceBatteryRing(connection: connection)
+        case .power(let alert):
+            switch alert.kind {
+            case .charging:
+                HStack(spacing: 4) {
+                    Text("\(alert.level)%")
+                        .monospacedDigit()
+                        .foregroundStyle(PowerBattery.tint(level: alert.level, charging: true))
+                    PowerBattery(level: alert.level, charging: true)
+                }
+            case .low:
+                Text("\(alert.level)% Battery").foregroundStyle(.white)
+            }
         case .drop:
             Text("Drop").foregroundStyle(Theme.accent)
         case .agent(let count):
@@ -471,6 +502,8 @@ struct ClosedNotchView: View {
         case .hud(let hud): hud.kind == .ringer ? (hud.muted ? "Silent" : "Ring") : "\(hud.kind == .volume ? "Volume" : "Brightness") \(Int(hud.level * 100)) percent"
         case .notice(let notice): notice.title
         case .airdrop(let request): "AirDrop from \(request.sender)"
+        case .power(let alert):
+            alert.kind == .charging ? "Charging, \(alert.level) percent" : "\(alert.level) percent battery\(alert.offersLowPower ? ". Tap to turn on Low Power Mode" : "")"
         case .device(let connection): connection.battery.map { "\(connection.name) connected, \($0) percent" } ?? "\(connection.name) connected"
         case .banner(let notice): [notice.title, notice.detail].compactMap { $0 }.joined(separator: ", ")
         case .drop: "Drop files to add them to the shelf"
@@ -996,5 +1029,37 @@ struct DeviceBatteryRing: View {
 
     private func fill(to level: Int) {
         withAnimation(.spring(duration: 0.9, bounce: 0.15)) { shown = Double(level) / 100 }
+    }
+}
+
+/// The small battery from the iPhone's charging and low-battery alerts: red at 20% or below,
+/// green while charging above that, white otherwise.
+struct PowerBattery: View {
+    static let width: CGFloat = 27
+    let level: Int
+    let charging: Bool
+
+    static func tint(level: Int, charging: Bool) -> Color {
+        if level <= 20 { return Color(red: 1, green: 0.3, blue: 0.3) }
+        return charging ? Color(red: 0.2, green: 0.84, blue: 0.29) : .white
+    }
+
+    var body: some View {
+        let fraction = CGFloat(min(max(level, 0), 100)) / 100
+        let tint = Self.tint(level: level, charging: charging)
+        HStack(spacing: 1.5) {
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(tint.opacity(0.3))
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(tint)
+                    .frame(width: max(3, 24 * fraction))
+            }
+            .frame(width: 24, height: 12)
+            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            Capsule().fill(tint.opacity(0.4)).frame(width: 1.5, height: 4.5)
+        }
+        .frame(width: Self.width)
+        .animation(.spring(duration: 0.6), value: level)
     }
 }

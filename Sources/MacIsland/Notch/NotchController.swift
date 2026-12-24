@@ -191,7 +191,15 @@ final class NotchController {
             return
         }
         // An AirDrop request has its own buttons; hovering it mustn't open the notch over them.
-        if case .airdrop = vm.liveActivity, !vm.isOpen {
+        // Alerts with their own buttons or tap action mustn't open the notch on hover.
+        let hasOwnAction: Bool = {
+            switch vm.liveActivity {
+            case .airdrop: return true
+            case .power(let alert): return alert.offersLowPower
+            default: return false
+            }
+        }()
+        if !vm.isOpen, hasOwnAction {
             openTask?.cancel()
             openTask = nil
             return
@@ -323,6 +331,14 @@ final class NotchController {
         services.connections.show(name: "Preview AirPods Pro \(Int(Date().timeIntervalSince1970))", symbol: "airpodspro", battery: 82)
         try? await Task.sleep(for: .milliseconds(1400))
         save("92-device")
+        services.connections.dismiss()
+        services.power.charging(level: 20)
+        try? await Task.sleep(for: .milliseconds(900))
+        save("93-charging")
+        services.power.low(level: 20)
+        try? await Task.sleep(for: .milliseconds(900))
+        save("94-low-battery")
+        services.power.dismiss()
         vm.isPinned = wasPinned
         close()
     }

@@ -25,6 +25,7 @@ final class Services {
     let reminders = RemindersStore()
     let batteries = DeviceBatteries()
     let connections = DeviceConnections()
+    let power = PowerAlerts()
     let mirror: NotificationMirror
     let spectrum = AudioSpectrum()
     let aiUsage = AIUsage()
@@ -84,8 +85,8 @@ final class Services {
         timers.onFinish = { countdown in
             notices.show("Timer done", detail: countdown.label, symbol: "timer", tint: .orange, style: .banner, seconds: 6)
         }
-        system.onPluggedIn = { battery in
-            notices.show("Charging", detail: "\(battery.level)%", symbol: "battery.100percent.bolt", tint: .mint, style: .banner, battery: battery.level, seconds: 3)
+        system.onPluggedIn = { [power] battery in
+            power.charging(level: battery.level)
         }
         events.onNotice = { title, detail, symbol, tint, style, image, file in
             notices.show(title, detail: detail, symbol: symbol, tint: tint, style: style, image: image, fileURL: file, seconds: style == .banner ? 4 : 2)
@@ -158,8 +159,8 @@ final class Services {
         let shelf = self.shelf
         events.onNewFile = { url in shelf.add([url]) }
         activities.onAirDropFile = { url in shelf.add([url]) }
-        system.onLowBattery = { battery in
-            notices.show("Low Battery", detail: "\(battery.level)%", symbol: "battery.25percent", tint: .red, style: .banner, battery: battery.level, seconds: 5)
+        system.onLowBattery = { [power] battery in
+            power.low(level: battery.level)
         }
 
         // The live wave listens only while real music is playing and the notch can show it.

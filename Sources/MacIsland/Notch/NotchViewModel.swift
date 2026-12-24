@@ -24,10 +24,12 @@ enum LiveActivity: Equatable {
     case airdrop(AirDropRequests.Request)
     /// A device connecting: it turns on the left, its battery ring fills on the right.
     case device(DeviceConnections.Connection)
+    /// Charging, or the battery running low with the offer of Low Power Mode, like the iPhone.
+    case power(PowerAlerts.Alert)
 
     var isAlert: Bool {
         switch self {
-        case .hud, .notice, .banner, .drop, .airdrop, .device: true
+        case .hud, .notice, .banner, .drop, .airdrop, .device, .power: true
         default: false
         }
     }
@@ -41,6 +43,7 @@ enum LiveActivity: Equatable {
         case .banner: 150
         case .airdrop: 0
         case .device: 0
+        case .power: 0
         case .drop: 72
         case .timer, .focus: 48
         case .app(let activity): activity.startedAt != nil || activity.endsAt != nil ? 54 : 46
@@ -76,6 +79,8 @@ final class NotchViewModel: ObservableObject {
     static let bubbleGap: CGFloat = 7
     static let bannerExtraHeight: CGFloat = 52
     static let airDropExtraHeight: CGFloat = 104
+    static let lowPowerExtraHeight: CGFloat = 24
+    static let lowPowerLine = "Tap to turn on Low Power Mode"
     static let airDropWidth: CGFloat = 430
     static let peekExtraHeight: CGFloat = 15
     static let waveHoverExtraHeight: CGFloat = 8
@@ -107,6 +112,7 @@ final class NotchViewModel: ObservableObject {
     private var alert: LiveActivity? {
         if let request = services.airDrop.request { return .airdrop(request) }
         if let hud = services.system.hud { return .hud(hud) }
+        if let alert = services.power.current { return .power(alert) }
         if let connection = services.connections.current { return .device(connection) }
         if let notice = services.notices.current {
             return notice.style == .banner ? .banner(notice) : .notice(notice)
@@ -192,6 +198,11 @@ final class NotchViewModel: ObservableObject {
         if showsPrivacyDots { wing = wing == 0 ? 22 : wing + 20 }
         var height = base.height + swell * 3
         if case .banner = activity { height = base.height + Self.bannerExtraHeight }
+        if case .power(let alert) = activity, alert.offersLowPower {
+            // One more line underneath for "Tap to turn on Low Power Mode", wide enough for it.
+            height = base.height + Self.lowPowerExtraHeight
+            wing = max(wing, (Self.width(Self.lowPowerLine, size: 12, weight: .regular) + ClosedNotchView.edgeMargin * 4 - base.width - NotchGeometry.closedTopRadius * 2) / 2)
+        }
         if case .airdrop = activity {
             // A card like the Dynamic Island's AirDrop request: wide enough for the name and both buttons.
             height = base.height + Self.airDropExtraHeight
@@ -278,6 +289,8 @@ final class NotchViewModel: ObservableObject {
         case .meeting: open(tab: .calendar)
         case .airdrop: break
         case .device: open(tab: .system)
+        case .power(let alert):
+            if alert.offersLowPower { services.power.turnOnLowPowerMode() } else { open(tab: .system) }
         case .app(let activity):
             if let url = activity.url {
                 NSWorkspace.shared.open(url)
@@ -323,6 +336,13 @@ final class NotchViewModel: ObservableObject {
         case .none, .banner, .airdrop: return 0
         case .device(let connection):
             return (AirPodsModel.kind(for: connection.symbol) != nil ? 28 : 22) + inset
+        case .power(let alert):
+            switch alert.kind {
+            case .charging:
+                return max(Self.width("Charging"), Self.width("\(alert.level)%") + 4 + PowerBattery.width) + inset
+            case .low:
+                return max(PowerBattery.width, Self.width("\(alert.level)% Battery")) + inset
+            }
         case .hud(let hud) where hud.kind == .ringer:
             return max(18, Self.width(hud.muted ? "Silent" : "Ring")) + inset
         case .hud: return 58 + 7 + 22 + inset
@@ -357,9 +377,9 @@ final class NotchViewModel: ObservableObject {
         String(formatClock(max(0, seconds)).map { $0.isNumber ? "8" : $0 })
     }
 
-    static func width(_ text: String) -> CGFloat {
-        let base = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 12) } ?? base
+    static func width(_ text: String, size: CGFloat = 12, weight: NSFont.Weight = .semibold) -> CGFloat {
+        let base = NSFont.systemFont(ofSize: size, weight: weight)
+        let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
         let measured = (text as NSString).size(withAttributes: [.font: font]).width
         return ceil(measured) + 2
     }
