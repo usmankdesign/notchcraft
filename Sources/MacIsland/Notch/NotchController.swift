@@ -195,7 +195,6 @@ final class NotchController {
         let hasOwnAction: Bool = {
             switch vm.liveActivity {
             case .airdrop: return true
-            case .power(let alert): return alert.offersLowPower
             default: return false
             }
         }()

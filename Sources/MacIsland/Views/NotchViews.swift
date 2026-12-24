@@ -156,7 +156,6 @@ struct NotchRootView: View {
     private var bottomRadius: CGFloat {
         if case .banner = vm.liveActivity { return 22 }
         if case .airdrop = vm.liveActivity { return 30 }
-        if case .power(let alert) = vm.liveActivity, alert.offersLowPower { return 20 }
         return NotchGeometry.closedBottomRadius
     }
 }
@@ -287,15 +286,6 @@ struct ClosedNotchView: View {
                     .frame(height: NotchViewModel.peekExtraHeight, alignment: .top)
                     .offset(y: -2)
                     .transition(.blurReplace.combined(with: .opacity))
-            }
-            if case .power(let alert) = activity, alert.offersLowPower {
-                Text(NotchViewModel.lowPowerLine)
-                    .font(.system(size: 12, weight: .regular, design: .rounded))
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .frame(height: NotchViewModel.lowPowerExtraHeight, alignment: .top)
-                    .transition(.blurReplace)
             }
             if case .airdrop(let request) = activity {
                 AirDropCard(request: request)
@@ -503,7 +493,7 @@ struct ClosedNotchView: View {
         case .notice(let notice): notice.title
         case .airdrop(let request): "AirDrop from \(request.sender)"
         case .power(let alert):
-            alert.kind == .charging ? "Charging, \(alert.level) percent" : "\(alert.level) percent battery\(alert.offersLowPower ? ". Tap to turn on Low Power Mode" : "")"
+            alert.kind == .charging ? "Charging, \(alert.level) percent" : "\(alert.level) percent battery"
         case .device(let connection): connection.battery.map { "\(connection.name) connected, \($0) percent" } ?? "\(connection.name) connected"
         case .banner(let notice): [notice.title, notice.detail].compactMap { $0 }.joined(separator: ", ")
         case .drop: "Drop files to add them to the shelf"
@@ -1032,34 +1022,35 @@ struct DeviceBatteryRing: View {
     }
 }
 
-/// The small battery from the iPhone's charging and low-battery alerts: red at 20% or below,
-/// green while charging above that, white otherwise.
+/// Apple's own battery symbol (SF Symbols), at the level's step and coloured like the iPhone's:
+/// red at 20% or below, green while charging above that, white otherwise.
 struct PowerBattery: View {
     static let width: CGFloat = 27
     let level: Int
     let charging: Bool
 
     static func tint(level: Int, charging: Bool) -> Color {
-        if level <= 20 { return Color(red: 1, green: 0.3, blue: 0.3) }
+        if level <= 20 { return Color(red: 1, green: 0.27, blue: 0.23) }
         return charging ? Color(red: 0.2, green: 0.84, blue: 0.29) : .white
     }
 
-    var body: some View {
-        let fraction = CGFloat(min(max(level, 0), 100)) / 100
-        let tint = Self.tint(level: level, charging: charging)
-        HStack(spacing: 1.5) {
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(tint.opacity(0.3))
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(tint)
-                    .frame(width: max(3, 24 * fraction))
-            }
-            .frame(width: 24, height: 12)
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-            Capsule().fill(tint.opacity(0.4)).frame(width: 1.5, height: 4.5)
+    static func symbol(for level: Int) -> String {
+        switch level {
+        case ..<13: "battery.0percent"
+        case ..<38: "battery.25percent"
+        case ..<63: "battery.50percent"
+        case ..<88: "battery.75percent"
+        default: "battery.100percent"
         }
-        .frame(width: Self.width)
-        .animation(.spring(duration: 0.6), value: level)
+    }
+
+    var body: some View {
+        Image(systemName: Self.symbol(for: level))
+            .font(.system(size: 15, weight: .regular))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(Self.tint(level: level, charging: charging))
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: Self.width)
+            .accessibilityLabel("\(level) percent\(charging ? ", charging" : "")")
     }
 }

@@ -79,8 +79,6 @@ final class NotchViewModel: ObservableObject {
     static let bubbleGap: CGFloat = 7
     static let bannerExtraHeight: CGFloat = 52
     static let airDropExtraHeight: CGFloat = 104
-    static let lowPowerExtraHeight: CGFloat = 24
-    static let lowPowerLine = "Tap to turn on Low Power Mode"
     static let airDropWidth: CGFloat = 430
     static let peekExtraHeight: CGFloat = 15
     static let waveHoverExtraHeight: CGFloat = 8
@@ -198,11 +196,6 @@ final class NotchViewModel: ObservableObject {
         if showsPrivacyDots { wing = wing == 0 ? 22 : wing + 20 }
         var height = base.height + swell * 3
         if case .banner = activity { height = base.height + Self.bannerExtraHeight }
-        if case .power(let alert) = activity, alert.offersLowPower {
-            // One more line underneath for "Tap to turn on Low Power Mode", wide enough for it.
-            height = base.height + Self.lowPowerExtraHeight
-            wing = max(wing, (Self.width(Self.lowPowerLine, size: 12, weight: .regular) + ClosedNotchView.edgeMargin * 4 - base.width - NotchGeometry.closedTopRadius * 2) / 2)
-        }
         if case .airdrop = activity {
             // A card like the Dynamic Island's AirDrop request: wide enough for the name and both buttons.
             height = base.height + Self.airDropExtraHeight
@@ -289,8 +282,7 @@ final class NotchViewModel: ObservableObject {
         case .meeting: open(tab: .calendar)
         case .airdrop: break
         case .device: open(tab: .system)
-        case .power(let alert):
-            if alert.offersLowPower { services.power.turnOnLowPowerMode() } else { open(tab: .system) }
+        case .power: open(tab: .system)
         case .app(let activity):
             if let url = activity.url {
                 NSWorkspace.shared.open(url)
