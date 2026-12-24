@@ -26,6 +26,7 @@ final class Services {
     let batteries = DeviceBatteries()
     let connections = DeviceConnections()
     let power = PowerAlerts()
+    let meeting: MeetingCopilot
     let mirror: NotificationMirror
     let spectrum = AudioSpectrum()
     let aiUsage = AIUsage()
@@ -57,6 +58,7 @@ final class Services {
         mirror = NotificationMirror(settings: settings)
         lyrics = LyricsService(settings: settings)
         airDrop = AirDropRequests(settings: settings)
+        meeting = MeetingCopilot(settings: settings, calendar: calendar)
     }
 
     func start() {
@@ -69,6 +71,7 @@ final class Services {
         events.start()
         activities.start()
         airDrop.start()
+        meeting.start()
         AirPodsModel.warmUp()
         clipboard.setEnabled(settings.clipboardEnabled)
         if settings.agentServerEnabled {

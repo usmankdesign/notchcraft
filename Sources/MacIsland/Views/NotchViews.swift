@@ -35,6 +35,7 @@ struct NotchContainerView: View {
             .environmentObject(services.airDrop)
             .environmentObject(services.connections)
             .environmentObject(services.power)
+            .environmentObject(services.meeting)
     }
 }
 
@@ -53,6 +54,7 @@ struct NotchRootView: View {
     @EnvironmentObject private var airDrop: AirDropRequests
     @EnvironmentObject private var connections: DeviceConnections
     @EnvironmentObject private var power: PowerAlerts
+    @EnvironmentObject private var meeting: MeetingCopilot
 
     var body: some View {
         let size = vm.currentSize
@@ -156,6 +158,7 @@ struct NotchRootView: View {
     private var bottomRadius: CGFloat {
         if case .banner = vm.liveActivity { return 22 }
         if case .airdrop = vm.liveActivity { return 30 }
+        if case .copilotAnswer = vm.liveActivity { return 30 }
         return NotchGeometry.closedBottomRadius
     }
 }
@@ -287,6 +290,12 @@ struct ClosedNotchView: View {
                     .offset(y: -2)
                     .transition(.blurReplace.combined(with: .opacity))
             }
+            if case .copilotAnswer(let card) = activity {
+                CopilotAnswerCard(card: card)
+                    .padding(.horizontal, 16)
+                    .frame(height: NotchViewModel.copilotExtraHeight, alignment: .top)
+                    .transition(.blurReplace)
+            }
             if case .airdrop(let request) = activity {
                 AirDropCard(request: request)
                     .padding(.horizontal, 14)
@@ -333,6 +342,11 @@ struct ClosedNotchView: View {
                 .symbolEffect(.bounce, value: notice.id)
         case .banner:
             EmptyView()
+        case .copilot:
+            RecordingDot()
+        case .copilotAnswer:
+            Image(systemName: "sparkles")
+                .foregroundStyle(Theme.accent)
         case .power(let alert):
             switch alert.kind {
             case .charging:
@@ -400,6 +414,14 @@ struct ClosedNotchView: View {
                 .frame(maxWidth: 118, alignment: .trailing)
         case .banner, .airdrop:
             EmptyView()
+        case .copilot(let started):
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(formatClock(context.date.timeIntervalSince(started)))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+            }
+        case .copilotAnswer(let card):
+            if card.isLoading { ProgressView().controlSize(.mini) } else { EmptyView() }
         case .device(let connection):
             DeviceBatteryRing(connection: connection)
         case .power(let alert):
@@ -492,6 +514,8 @@ struct ClosedNotchView: View {
         case .hud(let hud): hud.kind == .ringer ? (hud.muted ? "Silent" : "Ring") : "\(hud.kind == .volume ? "Volume" : "Brightness") \(Int(hud.level * 100)) percent"
         case .notice(let notice): notice.title
         case .airdrop(let request): "AirDrop from \(request.sender)"
+        case .copilot: "Taking meeting notes"
+        case .copilotAnswer(let card): "Suggested answer: \(card.text)"
         case .power(let alert):
             alert.kind == .charging ? "Charging, \(alert.level) percent" : "\(alert.level) percent battery"
         case .device(let connection): connection.battery.map { "\(connection.name) connected, \($0) percent" } ?? "\(connection.name) connected"
@@ -717,6 +741,7 @@ struct ExpandedNotchView: View {
         case .shortcuts: ShortcutsPanel()
         case .prompter: PrompterPanel()
         case .commands: CommandsPanel(vm: vm)
+        case .meeting: MeetingPanel(vm: vm)
         case .search: SearchPanel(vm: vm, search: vm.services.search)
         }
     }
@@ -1052,5 +1077,54 @@ struct PowerBattery: View {
             .contentTransition(.symbolEffect(.replace))
             .frame(width: Self.width)
             .accessibilityLabel("\(level) percent\(charging ? ", charging" : "")")
+    }
+}
+
+/// The copilot's suggested answer under the camera: the question, small, then what to say.
+struct CopilotAnswerCard: View {
+    let card: MeetingCopilot.Card
+    @EnvironmentObject private var meeting: MeetingCopilot
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(card.title)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.tertiary)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                Spacer(minLength: 6)
+                Button { meeting.copy(card) } label: { Image(systemName: "doc.on.doc") }
+                    .buttonStyle(.plain)
+                    .help("Copy")
+                Button { meeting.dismissNotchCard() } label: { Image(systemName: "xmark") }
+                    .buttonStyle(.plain)
+                    .help("Dismiss")
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Theme.secondary)
+            Text(card.text.isEmpty ? "Thinking…" : card.text)
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(.white)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentTransition(.interpolate)
+                .animation(.easeOut(duration: 0.15), value: card.text)
+        }
+    }
+}
+
+/// A red recording dot that breathes, for the copilot while it listens.
+struct RecordingDot: View {
+    var body: some View {
+        TimelineView(.animation) { context in
+            let phase = (sin(context.date.timeIntervalSinceReferenceDate * 2.4) + 1) / 2
+            Circle()
+                .fill(Color(red: 1, green: 0.27, blue: 0.23))
+                .frame(width: 9, height: 9)
+                .opacity(0.55 + 0.45 * phase)
+        }
+        .frame(width: 20, height: 20)
     }
 }

@@ -212,6 +212,10 @@ final class AppCoordinator {
             }
         case "update":
             services.updater.update()
+        case "meeting-start":
+            services.meeting.begin()
+        case "meeting-stop":
+            services.meeting.end()
         case "device-preview":
             services.connections.show(name: "AirPods Pro", symbol: "airpodspro", battery: 82)
         case "airdrop-preview":

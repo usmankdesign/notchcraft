@@ -63,7 +63,7 @@ enum AppInfo {
 // MARK: - Layout, in the style of System Settings
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, notch, behavior, activities, notifications, panels, media, shelf, agents, timers, launcher, shortcuts, permissions, about
+    case general, appearance, notch, behavior, activities, notifications, panels, media, shelf, meetings, agents, timers, launcher, shortcuts, permissions, about
 
     var id: String { rawValue }
 
@@ -80,6 +80,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .panels: "Panels & Widgets"
         case .media: "Now Playing"
         case .shelf: "Shelf & Files"
+        case .meetings: "Meetings"
         case .agents: "Agents"
         case .timers: "Timers & Focus"
         case .launcher: "Launcher"
@@ -100,6 +101,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .panels: "square.grid.2x2.fill"
         case .media: "play.fill"
         case .shelf: "tray.full.fill"
+        case .meetings: "waveform.badge.mic"
         case .agents: "terminal.fill"
         case .timers: "timer"
         case .launcher: "square.stack.3d.up.fill"
@@ -120,6 +122,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .panels: .teal
         case .media: .pink
         case .shelf: .orange
+        case .meetings: .purple
         case .agents: .green
         case .timers: .purple
         case .launcher: .cyan
@@ -141,6 +144,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .panels: "The panels you see and Home's widgets."
         case .media: "Now Playing, the music wave and lyrics."
         case .shelf: "Files you drop on the notch."
+        case .meetings: "Live transcript, answers to their questions, and notes after every call."
         case .agents: "Approve Claude Code, Codex and scripts from the notch."
         case .timers: "Focus sessions, breaks and timers."
         case .launcher: "Apps and folders a click away."
@@ -162,6 +166,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .panels: "tabs widgets home edit order ai usage"
         case .media: "music spotify wave spectrum lyrics artwork"
         case .shelf: "files drop airdrop tray"
+        case .meetings: "meeting notes transcript copilot granola hedy call zoom answer api key"
         case .agents: "claude code codex cursor approve limits usage"
         case .timers: "pomodoro focus break timer"
         case .launcher: "apps folders launch"
@@ -269,6 +274,7 @@ struct SettingsView: View {
         case .panels: PanelsPane()
         case .media: MediaPane()
         case .shelf: ShelfPane()
+        case .meetings: MeetingsPane()
         case .agents: AgentsPane()
         case .timers: TimersPane()
         case .launcher: LauncherPane()
@@ -1129,5 +1135,64 @@ struct AboutPane: View {
         .frame(maxWidth: 400)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.05)))
         .padding(.top, 8)
+    }
+}
+
+struct MeetingsPane: View {
+    @EnvironmentObject private var settings: SettingsStore
+    @ViewState private var keyText = ""
+    @ViewState private var hasKey = ClaudeClient.hasKey
+    @ViewState private var saved = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $settings.meetingAutoAnswer) { IconRow(title: "Answer their questions as they're asked", symbol: "sparkles", tint: .purple) }
+                Toggle(isOn: $settings.meetingAutoStart) { IconRow(title: "Start notes when a call begins", symbol: "phone.fill", tint: .green) }
+            } header: {
+                Text("Meeting copilot")
+            } footer: {
+                Text("Your microphone is transcribed as “You” and the call’s audio as “Them”, on this Mac. No bot joins and no audio is kept. Recording laws differ by place: use “Let them know” in the Meeting tab to tell people you're taking notes.")
+            }
+            Section {
+                if hasKey {
+                    LabeledContent("Anthropic API key") {
+                        HStack {
+                            Text("Saved in your Keychain").foregroundStyle(.secondary)
+                            Button("Remove") {
+                                ClaudeClient.setKey(nil)
+                                hasKey = false
+                            }
+                        }
+                    }
+                } else {
+                    HStack {
+                        SecureField("sk-ant-…", text: $keyText)
+                            .textFieldStyle(.roundedBorder)
+                        Button("Save") {
+                            ClaudeClient.setKey(keyText)
+                            keyText = ""
+                            hasKey = ClaudeClient.hasKey
+                            saved = hasKey
+                        }
+                        .disabled(keyText.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    Link("Get a key at console.anthropic.com", destination: URL(string: "https://console.anthropic.com/settings/keys")!)
+                }
+            } header: {
+                Text("Answers and notes")
+            } footer: {
+                Text("Answers, briefs and notes are written by Claude with your own key. Only text is sent: the transcript, your notes and your knowledge files, never audio. Without a key, transcripts and your notes are still saved.")
+            }
+            Section {
+                Button("Open knowledge folder") { MeetingCopilot.prepareFolders(); NSWorkspace.shared.open(MeetingCopilot.knowledgeFolder) }
+                Button("Open meeting notes") { MeetingCopilot.prepareFolders(); NSWorkspace.shared.open(MeetingCopilot.meetingsFolder) }
+            } header: {
+                Text("Files")
+            } footer: {
+                Text("Put .md or .txt files about your services, pricing, process and FAQs in the knowledge folder: the copilot answers from them. Notes are saved as Markdown in Documents › MacIsland › Meetings and become memory for your next meeting with the same people.")
+            }
+        }
+        .formStyle(.grouped)
     }
 }

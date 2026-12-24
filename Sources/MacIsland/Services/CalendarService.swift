@@ -31,6 +31,16 @@ final class CalendarService: ObservableObject {
     @Published private(set) var now = Date()
 
     private let store = EKEventStore()
+
+    /// The names (or addresses) of an event's invitees, for the meeting copilot's memory of who was there.
+    func attendeeNames(for id: String) -> [String] {
+        guard let event = store.event(withIdentifier: id) else { return [] }
+        return (event.attendees ?? []).compactMap { attendee in
+            if let name = attendee.name, !name.isEmpty { return name }
+            let address = attendee.url.absoluteString.replacingOccurrences(of: "mailto:", with: "")
+            return address.isEmpty ? nil : address
+        }
+    }
     private var timer: Timer?
     private var observer: NSObjectProtocol?
 

@@ -194,7 +194,7 @@ final class NotchController {
         // Alerts with their own buttons or tap action mustn't open the notch on hover.
         let hasOwnAction: Bool = {
             switch vm.liveActivity {
-            case .airdrop: return true
+            case .airdrop, .copilotAnswer: return true
             default: return false
             }
         }()

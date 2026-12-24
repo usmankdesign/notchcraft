@@ -3,7 +3,7 @@ import Foundation
 import ServiceManagement
 
 enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
-    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts, prompter, commands, search
+    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts, prompter, commands, search, meeting
 
     var id: String { rawValue }
 
@@ -26,6 +26,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .prompter: "Prompter"
         case .commands: "Commands"
         case .search: "Search"
+        case .meeting: "Meeting"
         }
     }
 
@@ -48,6 +49,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .prompter: "text.alignleft"
         case .commands: "command"
         case .search: "magnifyingglass"
+        case .meeting: "waveform.badge.mic"
         }
     }
 
@@ -62,18 +64,22 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .calendar: 660
         case .translate, .commands: 660
         case .search: 760
+        case .meeting: 860
         }
     }
 
     /// Search is taller than the other panels, to list results like Spotlight.
     var preferredHeight: CGFloat? {
-        self == .search ? 430 : nil
+        switch self {
+        case .search, .meeting: 430
+        default: nil
+        }
     }
 
     /// Search opens from its shortcut or the magnifying glass, not as a tab in the row.
     static var choosable: [NotchTab] { allCases.filter { $0 != .search } }
 
-    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .shelf, .commands, .toggles, .system, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
+    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .meeting, .shelf, .commands, .toggles, .system, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
     /// Tabs added after the first release, shown once to people who already set up their tab order.
     static let addedLater: [NotchTab] = [.toggles, .system, .shortcuts, .translate, .prompter]
 }
@@ -250,6 +256,8 @@ final class SettingsStore: ObservableObject {
         static let displayActivity = "displayActivity"
         static let unlockActivity = "unlockActivity"
         static let airDropRequests = "airDropRequests"
+        static let meetingAutoStart = "meetingAutoStart"
+        static let meetingAutoAnswer = "meetingAutoAnswer"
         static let externalActivities = "externalActivities"
         static let hideMenuBarWhileOpen = "hideMenuBarWhileOpen"
         static let artworkGlow = "artworkGlow"
@@ -361,6 +369,10 @@ final class SettingsStore: ObservableObject {
     @Published var displayActivity: Bool { didSet { defaults.set(displayActivity, forKey: Key.displayActivity) } }
     @Published var unlockActivity: Bool { didSet { defaults.set(unlockActivity, forKey: Key.unlockActivity) } }
     @Published var airDropRequests: Bool { didSet { defaults.set(airDropRequests, forKey: Key.airDropRequests) } }
+    /// The meeting copilot starts by itself when a call begins.
+    @Published var meetingAutoStart: Bool { didSet { defaults.set(meetingAutoStart, forKey: Key.meetingAutoStart) } }
+    /// The meeting copilot answers the other side's questions as they're asked.
+    @Published var meetingAutoAnswer: Bool { didSet { defaults.set(meetingAutoAnswer, forKey: Key.meetingAutoAnswer) } }
     @Published var externalActivities: Bool { didSet { defaults.set(externalActivities, forKey: Key.externalActivities) } }
     @Published var hideMenuBarWhileOpen: Bool { didSet { defaults.set(hideMenuBarWhileOpen, forKey: Key.hideMenuBarWhileOpen) } }
     @Published var artworkGlow: Bool { didSet { defaults.set(artworkGlow, forKey: Key.artworkGlow) } }
@@ -454,6 +466,8 @@ final class SettingsStore: ObservableObject {
             Key.displayActivity: true,
             Key.unlockActivity: true,
             Key.airDropRequests: true,
+            Key.meetingAutoStart: false,
+            Key.meetingAutoAnswer: true,
             Key.externalActivities: true,
             Key.hideMenuBarWhileOpen: true,
             Key.artworkGlow: true,
@@ -489,6 +503,13 @@ final class SettingsStore: ObservableObject {
                 chosenTabs.insert(.commands, at: min(chosenTabs.firstIndex(of: .shelf).map { $0 + 1 } ?? chosenTabs.count, chosenTabs.count))
             }
             d.set(true, forKey: "addedTabs.v4")
+            d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
+        }
+        if !d.bool(forKey: "addedTabs.v5") {
+            if !chosenTabs.contains(.meeting) {
+                chosenTabs.insert(.meeting, at: min(chosenTabs.firstIndex(of: .calendar).map { $0 + 1 } ?? chosenTabs.count, chosenTabs.count))
+            }
+            d.set(true, forKey: "addedTabs.v5")
             d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
         }
         tabs = chosenTabs
@@ -604,6 +625,8 @@ final class SettingsStore: ObservableObject {
         displayActivity = d.bool(forKey: Key.displayActivity)
         unlockActivity = d.bool(forKey: Key.unlockActivity)
         airDropRequests = d.bool(forKey: Key.airDropRequests)
+        meetingAutoStart = d.bool(forKey: Key.meetingAutoStart)
+        meetingAutoAnswer = d.bool(forKey: Key.meetingAutoAnswer)
         externalActivities = d.bool(forKey: Key.externalActivities)
         hideMenuBarWhileOpen = d.bool(forKey: Key.hideMenuBarWhileOpen)
         artworkGlow = d.bool(forKey: Key.artworkGlow)

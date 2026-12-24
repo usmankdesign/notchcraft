@@ -26,10 +26,14 @@ enum LiveActivity: Equatable {
     case device(DeviceConnections.Connection)
     /// Charging, or the battery running low with the offer of Low Power Mode, like the iPhone.
     case power(PowerAlerts.Alert)
+    /// The meeting copilot is listening: a red dot and the time since it started.
+    case copilot(Date)
+    /// The copilot's answer to a question just asked, under the camera while it's fresh.
+    case copilotAnswer(MeetingCopilot.Card)
 
     var isAlert: Bool {
         switch self {
-        case .hud, .notice, .banner, .drop, .airdrop, .device, .power: true
+        case .hud, .notice, .banner, .drop, .airdrop, .device, .power, .copilotAnswer: true
         default: false
         }
     }
@@ -44,6 +48,8 @@ enum LiveActivity: Equatable {
         case .airdrop: 0
         case .device: 0
         case .power: 0
+        case .copilot: 0
+        case .copilotAnswer: 0
         case .drop: 72
         case .timer, .focus: 48
         case .app(let activity): activity.startedAt != nil || activity.endsAt != nil ? 54 : 46
@@ -79,6 +85,8 @@ final class NotchViewModel: ObservableObject {
     static let bubbleGap: CGFloat = 7
     static let bannerExtraHeight: CGFloat = 52
     static let airDropExtraHeight: CGFloat = 104
+    static let copilotExtraHeight: CGFloat = 96
+    static let copilotWidth: CGFloat = 520
     static let airDropWidth: CGFloat = 430
     static let peekExtraHeight: CGFloat = 15
     static let waveHoverExtraHeight: CGFloat = 8
@@ -109,6 +117,7 @@ final class NotchViewModel: ObservableObject {
 
     private var alert: LiveActivity? {
         if let request = services.airDrop.request { return .airdrop(request) }
+        if let card = services.meeting.notchCard { return .copilotAnswer(card) }
         if let hud = services.system.hud { return .hud(hud) }
         if let alert = services.power.current { return .power(alert) }
         if let connection = services.connections.current { return .device(connection) }
@@ -124,6 +133,7 @@ final class NotchViewModel: ObservableObject {
         var list: [LiveActivity] = []
         let waiting = services.agents.queue.count
         if waiting > 0 { list.append(.agent(waiting)) }
+        if services.meeting.isRunning, let started = services.meeting.startedAt { list.append(.copilot(started)) }
         // Calls come first, as on iPhone, then the other apps' activities by priority.
         let apps = services.activities.activities.sorted { $0.priority > $1.priority }
         for activity in apps where activity.priority >= 80 { list.append(.app(activity)) }
@@ -196,6 +206,10 @@ final class NotchViewModel: ObservableObject {
         if showsPrivacyDots { wing = wing == 0 ? 22 : wing + 20 }
         var height = base.height + swell * 3
         if case .banner = activity { height = base.height + Self.bannerExtraHeight }
+        if case .copilotAnswer = activity {
+            height = base.height + Self.copilotExtraHeight
+            wing = max(wing, (Self.copilotWidth - base.width - NotchGeometry.closedTopRadius * 2) / 2)
+        }
         if case .airdrop = activity {
             // A card like the Dynamic Island's AirDrop request: wide enough for the name and both buttons.
             height = base.height + Self.airDropExtraHeight
@@ -283,6 +297,7 @@ final class NotchViewModel: ObservableObject {
         case .airdrop: break
         case .device: open(tab: .system)
         case .power: open(tab: .system)
+        case .copilot, .copilotAnswer: open(tab: .meeting)
         case .app(let activity):
             if let url = activity.url {
                 NSWorkspace.shared.open(url)
@@ -325,7 +340,8 @@ final class NotchViewModel: ObservableObject {
     private func measuredContent(for activity: LiveActivity) -> CGFloat {
         let inset = ClosedNotchView.edgeMargin * 2
         switch activity {
-        case .none, .banner, .airdrop: return 0
+        case .none, .banner, .airdrop, .copilotAnswer: return 0
+        case .copilot: return Self.width("88:88") + inset
         case .device(let connection):
             return (AirPodsModel.kind(for: connection.symbol) != nil ? 28 : 22) + inset
         case .power(let alert):
