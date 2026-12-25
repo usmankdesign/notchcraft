@@ -248,7 +248,11 @@ final class NotchController {
     private func hitRect() -> CGRect {
         let geometry = vm.geometry
         if vm.isOpen {
-            return geometry.rectOnScreen(size: vm.openSize).insetBy(dx: -12, dy: -12)
+            // The notch plus the tab dock under it, so moving down to the dock doesn't close the notch.
+            let open = vm.openSize
+            let dock = NotchGeometry.dockWidth(tabs: services.settings.tabs.count)
+            let size = CGSize(width: max(open.width, dock), height: open.height + NotchGeometry.dockGap + NotchGeometry.dockHeight)
+            return geometry.rectOnScreen(size: size).insetBy(dx: -12, dy: -12)
         }
         var size = vm.closedSize
         if vm.secondaryActivity != nil {

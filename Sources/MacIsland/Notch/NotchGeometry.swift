@@ -66,7 +66,17 @@ struct NotchGeometry: Equatable {
     var windowSize: CGSize {
         let largest = openSize(scale: NotchSize.large.scale)
         let tallest = openSize(scale: NotchSize.large.scale, tab: .search)
-        return CGSize(width: largest.width + 80, height: max(largest.height, tallest.height) + 50)
+        return CGSize(width: largest.width + 80, height: max(largest.height, tallest.height) + Self.dockGap + Self.dockHeight + 50)
+    }
+
+    // The tab dock: a pill of every panel, floating just under the open notch.
+    static let dockGap: CGFloat = 10
+    static let dockHeight: CGFloat = 38
+    static let dockPadding: CGFloat = 6
+    static let dockSpacing: CGFloat = 2
+
+    static func dockWidth(tabs: Int) -> CGFloat {
+        CGFloat(tabs) * 30 + CGFloat(max(tabs - 1, 0)) * dockSpacing + dockPadding * 2
     }
 
     /// A rect of the given size, centred horizontally and touching the top edge of the screen.

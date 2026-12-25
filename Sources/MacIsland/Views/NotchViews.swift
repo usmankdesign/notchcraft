@@ -144,6 +144,15 @@ struct NotchRootView: View {
                 }
             }
 
+            if vm.isOpen {
+                TabDock(vm: vm)
+                    .padding(.top, NotchGeometry.dockGap)
+                    .transition(.asymmetric(
+                        insertion: .scale(scale: 0.6, anchor: .top).combined(with: .opacity).animation(vm.animation.delay(0.06)),
+                        removal: .scale(scale: 0.6, anchor: .top).combined(with: .opacity)
+                    ))
+            }
+
             Spacer(minLength: 0)
         }
         .frame(width: vm.geometry.windowSize.width, height: vm.geometry.windowSize.height, alignment: .top)
@@ -645,46 +654,17 @@ struct ExpandedNotchView: View {
     private var cameraGap: CGFloat { vm.geometry.hasHardwareNotch ? vm.baseSize.width + 20 : 20 }
     private var sideWidth: CGFloat { max(120, (vm.openSize.width - NotchGeometry.openSideInset * 2 - 36 - cameraGap) / 2) }
 
+    /// The open panel's name sits top left, like a window title; the tabs live in the dock under the notch.
     private var header: some View {
-        let cameraGap = self.cameraGap
-        let sideWidth = self.sideWidth
-        let slot: CGFloat = 34
-        let fitting = max(1, Int(sideWidth / slot))
-        let tabs = settings.tabs
-        var shown = Array(tabs.prefix(fitting))
-        // The selected panel always shows in the row, even when it lives in the More menu.
-        if !shown.contains(vm.tab), tabs.contains(vm.tab), let last = shown.indices.last { shown[last] = vm.tab }
-        let overflow = tabs.filter { !shown.contains($0) }
-        return HStack(spacing: 0) {
-            HStack(spacing: 2) {
-                ForEach(shown) { tab in
-                    TabButton(tab: tab, isSelected: vm.tab == tab, badge: badge(for: tab)) {
-                        withAnimation(NotchViewModel.tabSpring) { vm.tab = tab }
-                    }
-                }
-            }
-            .frame(width: sideWidth, alignment: .leading)
+        HStack(spacing: 0) {
+            Text(vm.tab.title)
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .frame(width: sideWidth, alignment: .leading)
+                .animation(NotchViewModel.tabSpring, value: vm.tab)
             Spacer(minLength: cameraGap)
             HStack(spacing: 6) {
-                if !overflow.isEmpty {
-                    Menu {
-                        ForEach(overflow) { tab in
-                            Button { withAnimation(NotchViewModel.tabSpring) { vm.tab = tab } } label: { Label(tab.title, systemImage: tab.symbol) }
-                        }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "square.grid.3x3.fill").font(.system(size: 11, weight: .semibold))
-                            Text("More").font(.system(size: 12, weight: .semibold))
-                        }
-                        .padding(.horizontal, 10)
-                        .frame(height: 26)
-                        .background(Capsule().fill(Theme.surface))
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
-                    .help("More panels")
-                }
                 if vm.tab == .home {
                     IconButton(
                         symbol: vm.isEditingWidgets ? "checkmark" : "slider.horizontal.3",
@@ -714,15 +694,6 @@ struct ExpandedNotchView: View {
         .frame(height: max(vm.baseSize.height, 30))
     }
 
-    private func badge(for tab: NotchTab) -> Int {
-        switch tab {
-        case .agent: agents.queue.count
-        case .shelf: shelf.items.count
-        case .notes: notes.openTodoCount
-        default: 0
-        }
-    }
-
     @ViewBuilder private var content: some View {
         switch vm.tab {
         case .home: HomePanel(vm: vm)
@@ -743,6 +714,53 @@ struct ExpandedNotchView: View {
         case .commands: CommandsPanel(vm: vm)
         case .meeting: MeetingPanel(vm: vm)
         case .search: SearchPanel(vm: vm, search: vm.services.search)
+        }
+    }
+}
+
+/// Every panel in one pill under the open notch, like the dock under MacNotch's dashboard.
+struct TabDock: View {
+    @ObservedObject var vm: NotchViewModel
+    @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var agents: AgentServer
+    @EnvironmentObject private var shelf: ShelfStore
+    @EnvironmentObject private var notes: NotesStore
+
+    var body: some View {
+        let glass = settings.style == .glass
+        HStack(spacing: NotchGeometry.dockSpacing) {
+            ForEach(settings.tabs) { tab in
+                TabButton(tab: tab, isSelected: vm.tab == tab, badge: badge(for: tab)) {
+                    withAnimation(NotchViewModel.tabSpring) { vm.tab = tab }
+                }
+            }
+        }
+        .padding(.horizontal, NotchGeometry.dockPadding)
+        .frame(height: NotchGeometry.dockHeight)
+        .background {
+            if glass {
+                Color.black.opacity(0.28).notchGlass(in: Capsule())
+            } else {
+                Capsule().fill(Color.black)
+            }
+        }
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.5))
+        .background(
+            Capsule()
+                .fill(Color.black.opacity(glass ? 0.01 : 1))
+                .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+        )
+        .contentShape(Capsule())
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func badge(for tab: NotchTab) -> Int {
+        switch tab {
+        case .agent: agents.queue.count
+        case .shelf: shelf.items.count
+        case .notes: notes.openTodoCount
+        default: 0
         }
     }
 }
