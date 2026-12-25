@@ -678,6 +678,18 @@ struct ExpandedNotchView: View {
                     removal: AnyTransition(.blurReplace)
                 ))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                // With the profiles up, the whole panel blurs and dims behind them, like MacNotch;
+                // a click on it puts them away.
+                .blur(radius: showsProfiles ? 14 : 0)
+                .opacity(showsProfiles ? 0.45 : 1)
+                .allowsHitTesting(!showsProfiles)
+                .overlay {
+                    if showsProfiles {
+                        Color.black.opacity(0.001)
+                            .contentShape(Rectangle())
+                            .onTapGesture { showsProfiles = false }
+                    }
+                }
                 .overlay(alignment: .bottom) {
                     if showsProfiles && vm.tab == .home {
                         ProfileRow { showsProfiles = false }
@@ -833,22 +845,8 @@ struct ProfileRow: View {
             .buttonStyle(PressableStyle())
             .help("Save or edit profiles in Settings › General")
         }
-        .padding(.top, 34)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity)
-        .background {
-            // The panel blurs and darkens only behind the pills, fading out upwards,
-            // like the scrim under a sheet's buttons on iOS.
-            let fade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.55), .init(color: .black, location: 1)],
-                                      startPoint: .top, endPoint: .bottom)
-            ZStack {
-                VisualEffectBackground(material: .hudWindow, blending: .withinWindow)
-                LinearGradient(colors: [Color.black.opacity(0), Color.black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
-            }
-            .mask(fade)
-            .padding(.horizontal, -18)
-            .allowsHitTesting(false)
-        }
     }
 
     static func symbol(for name: String) -> String {
