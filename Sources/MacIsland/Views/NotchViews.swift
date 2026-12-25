@@ -681,7 +681,7 @@ struct ExpandedNotchView: View {
                 .overlay(alignment: .bottom) {
                     if showsProfiles && vm.tab == .home {
                         ProfileRow { showsProfiles = false }
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            .transition(.opacity.combined(with: .offset(y: 8)))
                     }
                 }
         }
@@ -757,7 +757,6 @@ struct ExpandedNotchView: View {
         switch vm.tab {
         case .home where !settings.profiles.isEmpty:
             HeaderChip(symbol: ProfileRow.symbol(for: settings.activeProfile ?? ""), text: settings.activeProfile ?? "Profiles", isOn: showsProfiles) {
-                vm.isPinned = true
                 showsProfiles.toggle()
             }
         case .media:
@@ -834,11 +833,22 @@ struct ProfileRow: View {
             .buttonStyle(PressableStyle())
             .help("Save or edit profiles in Settings › General")
         }
-        .padding(6)
-        .background(Capsule().fill(Color.black.opacity(0.92)))
-        .overlay(Capsule().stroke(Color.white.opacity(0.1), lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
-        .padding(.bottom, 4)
+        .padding(.top, 34)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity)
+        .background {
+            // The panel blurs and darkens only behind the pills, fading out upwards,
+            // like the scrim under a sheet's buttons on iOS.
+            let fade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.55), .init(color: .black, location: 1)],
+                                      startPoint: .top, endPoint: .bottom)
+            ZStack {
+                VisualEffectBackground(material: .hudWindow, blending: .withinWindow)
+                LinearGradient(colors: [Color.black.opacity(0), Color.black.opacity(0.55)], startPoint: .top, endPoint: .bottom)
+            }
+            .mask(fade)
+            .padding(.horizontal, -18)
+            .allowsHitTesting(false)
+        }
     }
 
     static func symbol(for name: String) -> String {
@@ -1013,18 +1023,22 @@ struct TabDock: View {
         .padding(.horizontal, NotchGeometry.dockPadding)
         .frame(height: NotchGeometry.dockHeight)
         .background {
+            // Blurred like the Dock and Control Center: the desktop shows softly through it.
             if glass {
-                Color.black.opacity(0.28).notchGlass(in: Capsule())
+                Color.black.opacity(0.12).notchGlass(in: Capsule())
             } else {
-                Capsule().fill(Color.black)
+                ZStack {
+                    VisualEffectBackground(material: .hudWindow)
+                    Color.black.opacity(0.28)
+                }
             }
         }
         .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.5))
+        .overlay(Capsule().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6))
         .background(
             Capsule()
-                .fill(Color.black.opacity(glass ? 0.01 : 1))
-                .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+                .fill(Color.black.opacity(0.01))
+                .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
         )
         .contentShape(Capsule())
         .environment(\.colorScheme, .dark)

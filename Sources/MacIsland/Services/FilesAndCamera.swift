@@ -280,10 +280,14 @@ struct CameraPreview: NSViewRepresentable {
 
 /// A frosted background drawn by AppKit, for the Glass style.
 struct VisualEffectBackground: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .hudWindow
+    /// behindWindow blurs the desktop under the panel; withinWindow blurs the panel's own content.
+    var blending: NSVisualEffectView.BlendingMode = .behindWindow
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .hudWindow
-        view.blendingMode = .behindWindow
+        view.material = material
+        view.blendingMode = blending
         view.state = .active
         view.appearance = NSAppearance(named: .darkAqua)
         return view
