@@ -647,6 +647,10 @@ final class SettingsStore: ObservableObject {
                 let storedWidgets = (d.stringArray(forKey: Key.homeWidgets) ?? []).compactMap(HomeWidget.init(rawValue:))
                 loadedProfiles = Self.presetProfiles(current: chosenTabs, widgets: d.object(forKey: Key.homeWidgets) == nil ? HomeWidget.defaultSet : storedWidgets)
                 d.set(try? JSONEncoder().encode(loadedProfiles), forKey: Key.profiles)
+                if activeProfile == nil {
+                    activeProfile = "Everything"
+                    d.set("Everything", forKey: "activeProfile")
+                }
             }
         }
         profiles = loadedProfiles

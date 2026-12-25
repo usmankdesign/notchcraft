@@ -307,6 +307,7 @@ final class CodingSessions: ObservableObject {
     nonisolated private static func isNoise(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty || trimmed.hasPrefix("<") || trimmed.hasPrefix("Caveat:") || trimmed.hasPrefix("[Request interrupted")
+            || trimmed.hasPrefix("[Image") || trimmed.hasPrefix("This session is being continued")
     }
 
     nonisolated private static func clean(_ text: String) -> String {
