@@ -165,9 +165,21 @@ final class SystemMonitor: ObservableObject {
         var value: Float = 0
         guard brightnessGetter(CGMainDisplayID(), &value) == 0 else { return }
         defer { lastBrightness = value }
+        // macOS dims the screen on battery and brightens it on power by itself. Those changes
+        // aren't the person's, so for a few seconds after the power source switches there's no
+        // brightness HUD; the charging alert shows instead.
+        let source = IOPSGetProvidingPowerSourceType(IOPSCopyPowerSourcesInfo()?.takeRetainedValue())?.takeUnretainedValue() as String?
+        if source != lastPowerSource {
+            if lastPowerSource != nil { powerSourceChanged = Date() }
+            lastPowerSource = source
+        }
         guard let last = lastBrightness, abs(last - value) > 0.004 else { return }
+        if let changed = powerSourceChanged, Date().timeIntervalSince(changed) < 6 { return }
         showHUD(.brightness, level: Double(value))
     }
+
+    private var lastPowerSource: String?
+    private var powerSourceChanged: Date?
 
     // MARK: Battery
 
