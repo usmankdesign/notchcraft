@@ -30,10 +30,13 @@ enum LiveActivity: Equatable {
     case copilot(Date)
     /// The copilot's answer to a question just asked, under the camera while it's fresh.
     case copilotAnswer(MeetingCopilot.Card)
+    /// Another app's notification: its icon on the left, something about it on the right
+    /// (who it's from, a count, the kind of thing), and one line of it under the camera.
+    case appNotice(NoticeCenter.Notice)
 
     var isAlert: Bool {
         switch self {
-        case .hud, .notice, .banner, .drop, .airdrop, .device, .power, .copilotAnswer: true
+        case .hud, .notice, .banner, .drop, .airdrop, .device, .power, .copilotAnswer, .appNotice: true
         default: false
         }
     }
@@ -50,11 +53,29 @@ enum LiveActivity: Equatable {
         case .power: 0
         case .copilot: 0
         case .copilotAnswer: 0
+        case .appNotice: 0
         case .drop: 72
         case .timer, .focus: 48
         case .app(let activity): activity.startedAt != nil || activity.endsAt != nil ? 54 : 46
         case .lowBattery: 44
         default: 42
+        }
+    }
+}
+
+extension LiveActivity {
+    /// A stable name for an ongoing activity, so one can be picked to stay in the notch.
+    var focusKey: String? {
+        switch self {
+        case .agent: "agent"
+        case .copilot: "copilot"
+        case .focus: "focus"
+        case .timer: "timer"
+        case .meeting: "meeting"
+        case .media: "media"
+        case .lowBattery: "battery"
+        case .app(let activity): "app:\(activity.id)"
+        default: nil
         }
     }
 }
@@ -89,6 +110,9 @@ final class NotchViewModel: ObservableObject {
     static let copilotWidth: CGFloat = 520
     static let airDropWidth: CGFloat = 430
     static let peekExtraHeight: CGFloat = 15
+    /// One line of a notification under the camera, like the song's name in the media peek.
+    static let appNoticeExtraHeight: CGFloat = 22
+    static let appNoticeMaxWidth: CGFloat = 460
     static let waveHoverExtraHeight: CGFloat = 8
     /// The spring for switching panels: quick, with a little overshoot, like NotchNook's.
     static let tabSpring = Animation.spring(duration: 0.45, bounce: 0.32, blendDuration: 0.25)
@@ -122,7 +146,11 @@ final class NotchViewModel: ObservableObject {
         if let alert = services.power.current { return .power(alert) }
         if let connection = services.connections.current { return .device(connection) }
         if let notice = services.notices.current {
-            return notice.style == .banner ? .banner(notice) : .notice(notice)
+            switch notice.style {
+            case .banner: return .banner(notice)
+            case .app: return .appNotice(notice)
+            case .compact: return .notice(notice)
+            }
         }
         if isDropTargeted || isFileDragging { return .drop }
         return nil
@@ -153,8 +181,15 @@ final class NotchViewModel: ObservableObject {
         if services.settings.lowBatteryActivity, let battery = services.system.battery, !battery.isCharging, battery.level <= 20 {
             list.append(.lowBattery(battery.level))
         }
+        // The one picked in Live Activities owns the notch while it runs.
+        if let key = services.activityFocus.key, let index = list.firstIndex(where: { $0.focusKey == key }), index > 0 {
+            list.insert(list.remove(at: index), at: 0)
+        }
         return list
     }
+
+    /// Everything running now, in the order the closed notch would show it, for the Live Activities panel.
+    var ongoingActivities: [LiveActivity] { ongoing }
 
     var liveActivity: LiveActivity {
         // Companion mode: on Macs with Apple's own Dynamic Island, the system shows live activities,
@@ -209,6 +244,11 @@ final class NotchViewModel: ObservableObject {
         if case .copilotAnswer = activity {
             height = base.height + Self.copilotExtraHeight
             wing = max(wing, (Self.copilotWidth - base.width - NotchGeometry.closedTopRadius * 2) / 2)
+        }
+        if case .appNotice(let notice) = activity {
+            height = base.height + Self.appNoticeExtraHeight
+            let line = min(Self.appNoticeMaxWidth, Self.appNoticeLineWidth(notice) + (NotchGeometry.closedTopRadius + 16) * 2)
+            wing = max(wing, (line - base.width - NotchGeometry.closedTopRadius * 2) / 2)
         }
         if case .airdrop = activity {
             // A card like the Dynamic Island's AirDrop request: wide enough for the name and both buttons.
@@ -281,11 +321,15 @@ final class NotchViewModel: ObservableObject {
     /// A click on the closed notch: like a tap on the Dynamic Island, it goes to what the activity is about.
     func activate(_ activity: LiveActivity) {
         switch activity {
-        case .banner(let notice), .notice(let notice):
+        case .banner(let notice), .notice(let notice), .appNotice(let notice):
             if let url = notice.fileURL {
                 QuickLook.shared.show([url])
             } else if let app = notice.appURL {
-                NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+                if app.isFileURL {
+                    NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+                } else {
+                    NSWorkspace.shared.open(app)
+                }
                 services.notices.dismiss()
             } else {
                 open()
@@ -358,6 +402,7 @@ final class NotchViewModel: ObservableObject {
         case .media: return 24 + inset
         case .agent(let count): return Self.width("\(count)") + 14 + inset
         case .notice(let notice): return min(170, Self.width(notice.title)) + inset
+        case .appNotice(let notice): return max(20, AppNoticeStyle.accessory(for: notice).width) + inset
         case .focus: return Self.width(Self.clockTemplate(services.focus.remaining)) + inset
         case .timer:
             let remaining = services.timers.nextToFinish?.remaining(at: services.timers.tick) ?? 0
@@ -380,12 +425,18 @@ final class NotchViewModel: ObservableObject {
         }
     }
 
+    /// The notification's one line, title then body, at the size it's drawn.
+    static func appNoticeLineWidth(_ notice: NoticeCenter.Notice) -> CGFloat {
+        let body = AppNoticeStyle.line(for: notice)
+        return width(body.title, size: 11.5, weight: .semibold) + (body.text.isEmpty ? 0 : 6 + width(body.text, size: 11.5, weight: .regular))
+    }
+
     /// The clock's text with every digit as "8", so the width only changes when the format does (e.g. past an hour).
     static func clockTemplate(_ seconds: TimeInterval) -> String {
         String(formatClock(max(0, seconds)).map { $0.isNumber ? "8" : $0 })
     }
 
-    static func width(_ text: String, size: CGFloat = 12, weight: NSFont.Weight = .semibold) -> CGFloat {
+    nonisolated static func width(_ text: String, size: CGFloat = 12, weight: NSFont.Weight = .semibold) -> CGFloat {
         let base = NSFont.systemFont(ofSize: size, weight: weight)
         let font = base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? base
         let measured = (text as NSString).size(withAttributes: [.font: font]).width

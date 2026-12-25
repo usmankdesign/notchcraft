@@ -103,6 +103,13 @@ final class FocusTimer: ObservableObject {
         if wasRunning { start() }
     }
 
+    /// Picks which phase runs next, when nothing is running.
+    func select(_ phase: Phase) {
+        guard !isRunning else { return }
+        pausedRemaining = nil
+        self.phase = phase
+    }
+
     func adjust(byMinutes minutes: Int) {
         guard !isActive, phase == .focus else { return }
         settings.focusMinutes = min(180, max(5, settings.focusMinutes + minutes))

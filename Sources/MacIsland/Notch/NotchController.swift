@@ -83,6 +83,7 @@ final class NotchController {
 
     private let services: Services
     private let panel: NotchPanel
+    private lazy var menuBarCover = MenuBarCover(screen: screen) { [weak self] in self?.close() }
     private var openTask: Task<Void, Never>?
     private var closeTask: Task<Void, Never>?
     private var scrollMonitor: Any?
@@ -162,6 +163,7 @@ final class NotchController {
         closeTask?.cancel()
         panel.orderOut(nil)
         panel.close()
+        menuBarCover.tearDown()
 
     }
 
@@ -293,6 +295,7 @@ final class NotchController {
             vm.isHovering = false
             vm.isOpen = true
         }
+        if services.settings.hideMenuBarWhileOpen { menuBarCover.show() }
         if services.settings.hapticsEnabled {
             NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
@@ -342,6 +345,11 @@ final class NotchController {
         try? await Task.sleep(for: .milliseconds(900))
         save("94-low-battery")
         services.power.dismiss()
+        try? await Task.sleep(for: .milliseconds(500))
+        services.mirror.showSample()
+        try? await Task.sleep(for: .milliseconds(1100))
+        save("95-notification")
+        services.notices.dismiss()
         vm.isPinned = wasPinned
         close()
     }
@@ -355,6 +363,7 @@ final class NotchController {
             vm.isOpen = false
             vm.isPinned = false
         }
+        menuBarCover.hide()
         panel.ignoresMouseEvents = !hitRect().contains(NSEvent.mouseLocation)
         panel.giveUpKey()
     }
@@ -464,5 +473,82 @@ final class MouseTracker {
         }
         if NSEvent.pressedMouseButtons == 0 { isFileDragging = false }
         onUpdate?(NSEvent.mouseLocation, isFileDragging)
+    }
+}
+
+
+/// A black strip over the menu bar while the notch is open, so the menu bar's items and the app's
+/// menus step back and the open notch reads as the only thing at the top of the screen, as on iPhone.
+/// A click on it closes the notch. Nothing is changed in macOS itself.
+@MainActor
+final class MenuBarCover {
+    private let screen: NSScreen
+    private let onClick: () -> Void
+    private var window: NSPanel?
+
+    init(screen: NSScreen, onClick: @escaping () -> Void) {
+        self.screen = screen
+        self.onClick = onClick
+    }
+
+    /// The menu bar's height on this display, or zero when it's hidden (full screen, or set to hide).
+    private var height: CGFloat {
+        let reserved = screen.frame.maxY - screen.visibleFrame.maxY
+        return max(reserved, screen.safeAreaInsets.top)
+    }
+
+    func show() {
+        let height = self.height
+        guard height > 0, screen.visibleFrame.maxY < screen.frame.maxY else { return }
+        let frame = CGRect(x: screen.frame.minX, y: screen.frame.maxY - height, width: screen.frame.width, height: height)
+        let window = self.window ?? makeWindow()
+        window.setFrame(frame, display: false)
+        window.alphaValue = window.isVisible ? window.alphaValue : 0
+        window.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.2
+            window.animator().alphaValue = 1
+        }
+    }
+
+    func hide() {
+        guard let window, window.isVisible else { return }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.22
+            window.animator().alphaValue = 0
+        }, completionHandler: {
+            MainActor.assumeIsolated {
+                if window.alphaValue < 0.05 { window.orderOut(nil) }
+            }
+        })
+    }
+
+    func tearDown() {
+        window?.orderOut(nil)
+        window?.close()
+        window = nil
+    }
+
+    private func makeWindow() -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = true
+        panel.backgroundColor = .black
+        panel.hasShadow = false
+        panel.isFloatingPanel = true
+        panel.level = NSWindow.Level(rawValue: NotchPanel.notchLevel.rawValue - 1)
+        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        let view = ClickView()
+        view.onClick = onClick
+        panel.contentView = view
+        window = panel
+        return panel
+    }
+
+    private final class ClickView: NSView {
+        var onClick: (() -> Void)?
+        override func mouseDown(with event: NSEvent) { onClick?() }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     }
 }

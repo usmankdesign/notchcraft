@@ -35,6 +35,10 @@ final class Services {
     let updater = Updater()
     let search = SpotlightSearch()
     let airDrop: AirDropRequests
+    let activityFocus = ActivityFocus()
+    let coding = CodingSessions()
+    let health: HealthTracker
+    let pulls: PullRequests
     var camera: CameraController { AppCamera.shared }
 
     private var cancellables = Set<AnyCancellable>()
@@ -59,6 +63,8 @@ final class Services {
         lyrics = LyricsService(settings: settings)
         airDrop = AirDropRequests(settings: settings)
         meeting = MeetingCopilot(settings: settings, calendar: calendar)
+        health = HealthTracker(settings: settings)
+        pulls = PullRequests(settings: settings)
     }
 
     func start() {
@@ -72,6 +78,8 @@ final class Services {
         activities.start()
         airDrop.start()
         meeting.start()
+        health.start()
+        pulls.start()
         AirPodsModel.warmUp()
         clipboard.setEnabled(settings.clipboardEnabled)
         if settings.agentServerEnabled {
@@ -121,13 +129,26 @@ final class Services {
             let preview = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
             notices.show("Copied", detail: String(preview.prefix(60)), symbol: "doc.on.doc.fill", tint: .accent, seconds: 1.8)
         }
+        // Every app's notifications show like the Dynamic Island's: the app's icon on the left,
+        // something about it on the right, one line of it under the camera.
+        var recentByApp: [String: [Date]] = [:]
         mirror.onNotification = { item in
             let icon = NSWorkspace.shared.urlForApplication(withBundleIdentifier: item.bundleID).map { NSWorkspace.shared.icon(forFile: $0.path) }
             let appName = ActivityCenter.appName(item.bundleID) ?? ""
             let title = item.title.isEmpty ? appName : item.title
             let detail = [item.subtitle, item.body].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: item.bundleID)
-            notices.show(title, detail: detail.isEmpty ? appName : detail, symbol: "bell.fill", tint: .white, style: .banner, image: icon, appURL: url, kind: .interruption, source: appName.isEmpty ? nil : appName, seconds: 5)
+            let now = Date()
+            var stamps = (recentByApp[item.bundleID] ?? []).filter { now.timeIntervalSince($0) < 60 }
+            stamps.append(now)
+            recentByApp[item.bundleID] = stamps
+            notices.show(title, detail: detail.isEmpty ? appName : detail, symbol: "bell.fill", tint: .white, style: .app, image: icon, appURL: url, kind: .interruption, source: appName.isEmpty ? nil : appName, bundleID: item.bundleID, count: stamps.count, seconds: 5)
+        }
+        health.onNotice = { title, detail, symbol in
+            notices.show(title, detail: detail, symbol: symbol, tint: .mint, style: .banner, kind: .interruption, seconds: 6)
+        }
+        pulls.onNotice = { title, detail, symbol, tint, url in
+            notices.show(title, detail: detail, symbol: symbol, tint: tint, style: .banner, appURL: url, kind: .interruption, seconds: 6)
         }
         batteries.onLowBattery = { device, level in
             guard settingsRef.deviceBatteryAlerts else { return }

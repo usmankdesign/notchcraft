@@ -235,6 +235,8 @@ struct IconButton: View {
     }
 }
 
+/// One card for every empty or needs-access panel: a symbol, a title, one line of why, and the action,
+/// centred like MacNotch's "Permissions Required" screens.
 struct EmptyStateView<Actions: View>: View {
     let symbol: String
     let title: String
@@ -242,23 +244,27 @@ struct EmptyStateView<Actions: View>: View {
     @ViewBuilder var actions: () -> Actions
 
     var body: some View {
-        HStack(spacing: 16) {
+        VStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 54, height: 54)
-                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.surface))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 14, weight: .semibold))
-                Text(message)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 12)
+                .font(.system(size: 20, weight: .medium))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(Theme.surface))
+                .padding(.bottom, 2)
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .multilineTextAlignment(.center)
+            Text(message)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+                .fixedSize(horizontal: false, vertical: true)
             actions()
+                .padding(.top, 6)
         }
-        .frame(maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

@@ -26,6 +26,7 @@ struct BehaviorPane: View {
                     }
                 } label: { IconRow(title: "Wait before closing", symbol: "timer", tint: .purple) }
                 Toggle(isOn: $settings.keepOpenWhileTyping) { IconRow(title: "Stay open while you type in it", symbol: "keyboard", tint: .gray) }
+                Toggle(isOn: $settings.hideMenuBarWhileOpen) { IconRow(title: "Hide the menu bar while the notch is open", symbol: "menubar.rectangle", tint: .indigo) }
             } header: {
                 Text("Opening and closing")
             } footer: {

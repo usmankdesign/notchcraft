@@ -253,6 +253,55 @@ struct LyricsWidget: View {
     }
 }
 
+/// Lyrics beside the track in Now Playing, with the music's wave glowing behind them, like MacNotch's.
+struct LyricsColumn: View {
+    @EnvironmentObject private var lyrics: LyricsService
+    @EnvironmentObject private var media: MediaController
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            EqualizerView(isPlaying: media.isPlaying, tint: media.artworkTint.opacity(0.5), height: 70, bars: 7)
+                .scaleEffect(x: 3.2, y: 1, anchor: .center)
+                .blur(radius: 10)
+                .opacity(0.55)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .allowsHitTesting(false)
+            TimelineView(.periodic(from: .now, by: 0.25)) { context in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("LYRICS").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Theme.tertiary)
+                    content(at: media.position(at: context.date))
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .clipped()
+    }
+
+    @ViewBuilder private func content(at position: Double) -> some View {
+        switch lyrics.state {
+        case .off, .none:
+            Text("No lyrics for this song.").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+        case .loading:
+            Text("Finding lyrics…").font(.system(size: 12)).foregroundStyle(Theme.tertiary)
+        case .plain(let text):
+            Text(text).font(.system(size: 12)).foregroundStyle(Theme.secondary).lineLimit(5)
+        case .synced:
+            let lines = lyrics.lines(at: position)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(lines.current ?? "♪")
+                    .font(.system(size: 15, weight: .bold))
+                    .lineLimit(3)
+                    .id(lines.current)
+                    .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                if let next = lines.next {
+                    Text(next).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.tertiary).lineLimit(2)
+                }
+            }
+            .animation(.spring(duration: 0.35, bounce: 0.1), value: lines.current)
+        }
+    }
+}
+
 /// One lyric line under the controls in the Now Playing panel.
 struct LyricLine: View {
     @EnvironmentObject private var lyrics: LyricsService

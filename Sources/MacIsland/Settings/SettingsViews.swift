@@ -26,6 +26,7 @@ final class SettingsWindowController {
                 .environmentObject(services.launch)
                 .environmentObject(services.media)
                 .environmentObject(services.updater)
+                .environmentObject(services.pulls)
             let controller = NSHostingController(rootView: root)
             let window = NSWindow(contentViewController: controller)
             window.title = "\(AppInfo.name) Settings"
@@ -63,7 +64,7 @@ enum AppInfo {
 // MARK: - Layout, in the style of System Settings
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, appearance, notch, behavior, activities, notifications, panels, media, shelf, meetings, agents, timers, launcher, shortcuts, permissions, about
+    case general, appearance, notch, behavior, activities, notifications, panels, media, shelf, meetings, agents, pulls, health, timers, launcher, shortcuts, permissions, about
 
     var id: String { rawValue }
 
@@ -81,6 +82,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: "Now Playing"
         case .shelf: "Shelf & Files"
         case .meetings: "Meetings"
+        case .pulls: "Pull Requests"
+        case .health: "Health & Breaks"
         case .agents: "Agents"
         case .timers: "Timers & Focus"
         case .launcher: "Launcher"
@@ -103,6 +106,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .shelf: "tray.full.fill"
         case .meetings: "waveform.badge.mic"
         case .agents: "terminal.fill"
+        case .pulls: "arrow.triangle.pull"
+        case .health: "heart.fill"
         case .timers: "timer"
         case .launcher: "square.stack.3d.up.fill"
         case .about: "info.circle.fill"
@@ -123,6 +128,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: .pink
         case .shelf: .orange
         case .meetings: .purple
+        case .pulls: .indigo
+        case .health: .pink
         case .agents: .green
         case .timers: .purple
         case .launcher: .cyan
@@ -145,6 +152,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: "Now Playing, the music wave and lyrics."
         case .shelf: "Files you drop on the notch."
         case .meetings: "Live transcript, answers to their questions, and notes after every call."
+        case .pulls: "Pull requests to review, yours, and their pipelines."
+        case .health: "Break reminders, water and how long you sit."
         case .agents: "Approve Claude Code, Codex and scripts from the notch."
         case .timers: "Focus sessions, breaks and timers."
         case .launcher: "Apps and folders a click away."
@@ -167,6 +176,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: "music spotify wave spectrum lyrics artwork"
         case .shelf: "files drop airdrop tray"
         case .meetings: "meeting notes transcript copilot granola hedy call zoom answer api key"
+        case .pulls: "github gitlab bitbucket pull merge request review ci pipeline token"
+        case .health: "break sitting water stretch breathe eyes posture reminder"
         case .agents: "claude code codex cursor approve limits usage"
         case .timers: "pomodoro focus break timer"
         case .launcher: "apps folders launch"
@@ -177,7 +188,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     static let groups: [[SettingsPane]] = [
         [.general, .appearance, .notch, .behavior],
         [.activities, .notifications, .panels],
-        [.media, .shelf, .agents, .timers, .launcher],
+        [.media, .shelf, .meetings, .agents, .pulls, .health, .timers, .launcher],
         [.shortcuts, .permissions, .about]
     ]
 }
@@ -275,6 +286,8 @@ struct SettingsView: View {
         case .media: MediaPane()
         case .shelf: ShelfPane()
         case .meetings: MeetingsPane()
+        case .pulls: PullRequestsPane()
+        case .health: HealthPane()
         case .agents: AgentsPane()
         case .timers: TimersPane()
         case .launcher: LauncherPane()
@@ -1194,5 +1207,78 @@ struct MeetingsPane: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+
+struct PullRequestsPane: View {
+    @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var pulls: PullRequests
+    @ViewState private var drafts: [PullRequests.Provider: String] = [:]
+
+    var body: some View {
+        Form {
+            ForEach(PullRequests.Provider.allCases) { provider in
+                Section {
+                    if pulls.connected.contains(provider) {
+                        LabeledContent("Token") {
+                            HStack {
+                                Text("Saved in your Keychain").foregroundStyle(.secondary)
+                                Button("Remove") { pulls.setToken(nil, for: provider) }
+                            }
+                        }
+                        if let error = pulls.errors[provider] {
+                            Text(error).font(.caption).foregroundStyle(.red)
+                        }
+                    } else {
+                        HStack {
+                            SecureField(provider == .bitbucket ? "username:app-password" : "Personal access token", text: Binding(
+                                get: { drafts[provider] ?? "" },
+                                set: { drafts[provider] = $0 }
+                            ))
+                            .textFieldStyle(.roundedBorder)
+                            Button("Save") {
+                                pulls.setToken(drafts[provider], for: provider)
+                                drafts[provider] = ""
+                            }
+                            .disabled((drafts[provider] ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
+                    }
+                    if provider == .gitlab {
+                        TextField("Server", text: $settings.gitLabHost)
+                    }
+                } header: {
+                    Text(provider.title)
+                } footer: {
+                    Text(provider.tokenHint)
+                }
+            }
+            Section {
+                Toggle(isOn: $settings.codeAlerts) { IconRow(title: "Tell me when checks on my pull requests pass or fail", symbol: "checkmark.circle.fill", tint: .green) }
+            } footer: {
+                Text("MacIsland asks each service every three minutes, straight from this Mac. Tokens never leave it.")
+            }
+        }
+    }
+}
+
+struct HealthPane: View {
+    @EnvironmentObject private var settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $settings.breakReminders) { IconRow(title: "Remind me to take a break", symbol: "figure.walk", tint: .green) }
+                Stepper(value: $settings.breakEveryMinutes, in: 15...120, step: 5) {
+                    LabeledContent("After sitting for", value: "\(settings.breakEveryMinutes) min")
+                }
+                .disabled(!settings.breakReminders)
+                Stepper(value: $settings.waterGoal, in: 2...16) {
+                    LabeledContent("Water goal", value: "\(settings.waterGoal) glasses")
+                }
+            } footer: {
+                Text("Time at your Mac comes from when you last typed or touched the trackpad. Five minutes away counts as a break. It all stays on this Mac.")
+            }
+        }
     }
 }

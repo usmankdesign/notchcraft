@@ -156,7 +156,6 @@ struct MediaPanel: View {
                         .font(.system(size: 13))
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
-                    LyricLine()
                     Spacer(minLength: 6)
                     ProgressScrubber(duration: track.duration)
                     HStack(spacing: 10) {
@@ -167,6 +166,8 @@ struct MediaPanel: View {
                             .foregroundStyle(media.needsAutomationPermission ? Theme.accent : Theme.tertiary)
                             .lineLimit(1)
                         Spacer()
+                        IconButton(symbol: "shuffle", label: media.shuffleOn ? "Shuffle is on" : "Shuffle", size: 28,
+                                   tint: media.shuffleOn ? Theme.accent : Theme.secondary) { media.toggleShuffle() }
                         IconButton(symbol: "backward.fill", label: "Previous track", size: 34) { media.previous() }
                         IconButton(
                             symbol: track.isPlaying ? "pause.fill" : "play.fill",
@@ -175,10 +176,19 @@ struct MediaPanel: View {
                             filled: true
                         ) { media.playPause() }
                         IconButton(symbol: "forward.fill", label: "Next track", size: 34) { media.next() }
+                        IconButton(symbol: "repeat", label: media.repeatOn ? "Repeat is on" : "Repeat", size: 28,
+                                   tint: media.repeatOn ? Theme.accent : Theme.secondary) { media.toggleRepeat() }
                         OutputPicker()
                     }
                 }
+                if settings.lyricsEnabled {
+                    Rectangle().fill(Theme.separator).frame(width: 1).padding(.vertical, 4)
+                    LyricsColumn()
+                        .frame(width: 230)
+                }
             }
+            .onAppear { media.refreshModes() }
+            .onChange(of: track.title) { _, _ in media.refreshModes() }
             .background(alignment: .leading) {
                 // A soft glow in the artwork's colour, behind the cover.
                 if settings.artworkGlow {
@@ -618,51 +628,73 @@ struct TimersPanel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Card(padding: 14) {
-                HStack(spacing: 16) {
-                    ZStack {
-                        Circle().stroke(Theme.surfaceStrong, lineWidth: 7)
-                        Circle()
-                            .trim(from: 0, to: focus.progress)
-                            .stroke(focus.phase == .focus ? Theme.mint : Theme.blue, style: StrokeStyle(lineWidth: 7, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                            .animation(.linear(duration: 0.5), value: focus.progress)
-                        VStack(spacing: 0) {
-                            Text(formatClock(focus.remaining))
-                                .font(.system(size: 22, weight: .bold, design: .rounded))
-                                .monospacedDigit()
-                                .contentTransition(.numericText(countsDown: true))
-                            Text(focus.phase.title.uppercased())
-                                .font(.system(size: 9, weight: .bold, design: .rounded))
-                                .foregroundStyle(Theme.secondary)
+            // Pomodoro like MacNotch's: every preset in a list, each with its own length, and the dial beside it.
+            Card(padding: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Pomodoro").font(.system(size: 13, weight: .semibold))
+                            Text(sessionsText).font(.system(size: 10.5)).foregroundStyle(Theme.secondary)
                         }
+                        Spacer()
                     }
-                    .frame(width: 104, height: 104)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(focus.phase.title), \(formatClock(focus.remaining)) left")
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Pomodoro").font(.system(size: 15, weight: .semibold))
-                        Text(sessionsText).font(.system(size: 12)).foregroundStyle(Theme.secondary)
-                        Spacer(minLength: 2)
-                        HStack(spacing: 6) {
-                            Button(focus.isRunning ? "Pause" : (focus.isPaused ? "Resume" : "Start")) { focus.toggle() }
-                                .buttonStyle(PillButtonStyle(kind: .mint))
-                            IconButton(symbol: "forward.end.fill", label: "Skip to next phase", size: 30) { focus.skip() }
-                            IconButton(symbol: "arrow.counterclockwise", label: "Reset", size: 30) { focus.reset() }
+                    .padding(.bottom, 2)
+                    presetRow(.focus, "Work", "briefcase.fill", Theme.orange, $settings.focusMinutes, 5...180)
+                    presetRow(.shortBreak, "Short Break", "cup.and.saucer.fill", Theme.mint, $settings.shortBreakMinutes, 1...30)
+                    presetRow(.longBreak, "Long Break", "sofa.fill", Theme.blue, $settings.longBreakMinutes, 5...60)
+                    Button { timers.add(minutes: 5) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "timer").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.secondary).frame(width: 18)
+                            Text("Quick Timer").font(.system(size: 12, weight: .medium))
+                            Spacer()
+                            Text("5m").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundStyle(Theme.secondary)
+                            Image(systemName: "plus.circle.fill").font(.system(size: 12)).foregroundStyle(Theme.secondary)
                         }
-                        if !focus.isActive && focus.phase == .focus {
-                            HStack(spacing: 6) {
-                                IconButton(symbol: "minus", label: "Five minutes shorter", size: 24) { focus.adjust(byMinutes: -5) }
-                                Text("\(settings.focusMinutes) min")
-                                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                                    .monospacedDigit()
-                                IconButton(symbol: "plus", label: "Five minutes longer", size: 24) { focus.adjust(byMinutes: 5) }
-                            }
-                        }
+                        .padding(.horizontal, 8)
+                        .frame(height: 26)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 }
             }
+            .frame(width: 230)
+
+            HStack(spacing: 14) {
+                IconButton(symbol: "arrow.counterclockwise", label: "Reset", size: 30) { focus.reset() }
+                Button { focus.toggle() } label: {
+                    ZStack {
+                        Circle().stroke(Theme.surfaceStrong, lineWidth: 6)
+                        Circle()
+                            .trim(from: 0, to: max(0.002, focus.progress))
+                            .stroke(tint(focus.phase), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                            .animation(.linear(duration: 0.5), value: focus.progress)
+                        // Tick marks around the dial, like the Clock app's timer.
+                        ForEach(0..<60, id: \.self) { index in
+                            Capsule()
+                                .fill(Color.white.opacity(index % 5 == 0 ? 0.35 : 0.14))
+                                .frame(width: 1.2, height: index % 5 == 0 ? 6 : 3)
+                                .offset(y: -40)
+                                .rotationEffect(.degrees(Double(index) * 6))
+                        }
+                        VStack(spacing: 1) {
+                            Text(formatClock(focus.remaining))
+                                .font(.system(size: 20, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                                .contentTransition(.numericText(countsDown: true))
+                            Image(systemName: focus.isRunning ? "pause.fill" : "play.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(tint(focus.phase))
+                        }
+                    }
+                    .frame(width: 110, height: 110)
+                    .contentShape(Circle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("\(focus.phase.title), \(formatClock(focus.remaining)) left. \(focus.isRunning ? "Pause" : "Start")")
+                IconButton(symbol: "forward.fill", label: "Skip to next phase", size: 30) { focus.skip() }
+            }
+            .frame(width: 220)
 
             Card(padding: 12) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -702,6 +734,42 @@ struct TimersPanel: View {
                 }
             }
         }
+    }
+
+    private func tint(_ phase: FocusTimer.Phase) -> Color {
+        switch phase {
+        case .focus: Theme.orange
+        case .shortBreak: Theme.mint
+        case .longBreak: Theme.blue
+        }
+    }
+
+    private func presetRow(_ phase: FocusTimer.Phase, _ title: String, _ symbol: String, _ tint: Color, _ minutes: Binding<Int>, _ range: ClosedRange<Int>) -> some View {
+        let selected = focus.phase == phase
+        return HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint).frame(width: 18)
+            Text(title).font(.system(size: 12, weight: selected ? .semibold : .medium)).foregroundStyle(selected ? tint : .white)
+            Spacer()
+            Menu {
+                ForEach([1, 2, 3, 5, 10, 15, 20, 25, 30, 45, 50, 60, 90].filter { range.contains($0) }, id: \.self) { value in
+                    Button("\(value) min") { minutes.wrappedValue = value }
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Text("\(minutes.wrappedValue)m").font(.system(size: 11.5, weight: .semibold, design: .rounded)).monospacedDigit()
+                    Image(systemName: "line.3.horizontal").font(.system(size: 8, weight: .bold))
+                }
+                .foregroundStyle(Theme.secondary)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+        .padding(.horizontal, 8)
+        .frame(height: 26)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? tint.opacity(0.14) : .clear))
+        .contentShape(Rectangle())
+        .onTapGesture { focus.select(phase) }
     }
 
     private var sessionsText: String {

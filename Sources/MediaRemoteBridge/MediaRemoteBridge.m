@@ -152,9 +152,12 @@ void notchbridge_command(void *interpreter, void *cv) {
             if (setElapsed && seconds) setElapsed(atof(seconds));
         } else {
             MRSendCommandFn send = (MRSendCommandFn)dlsym(framework, "MRMediaRemoteSendCommand");
-            // MRMediaRemoteCommand values: play 0, pause 1, toggle 2, next 4, previous 5.
+            // MRMediaRemoteCommand values: play 0, pause 1, toggle 2, next 4, previous 5,
+            // toggle shuffle 6, toggle repeat 7.
             int code = 2;
             if ([command isEqualToString:@"play"]) code = 0;
+            else if ([command isEqualToString:@"shuffle"]) code = 6;
+            else if ([command isEqualToString:@"repeat"]) code = 7;
             else if ([command isEqualToString:@"pause"]) code = 1;
             else if ([command isEqualToString:@"next"]) code = 4;
             else if ([command isEqualToString:@"previous"]) code = 5;

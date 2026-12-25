@@ -362,6 +362,44 @@ final class MediaController: ObservableObject {
 
     func next() { send("next", script: "next track") }
 
+    /// Shuffle and repeat, as Spotify and Music show them. Other players get the system command.
+    @Published private(set) var shuffleOn = false
+    @Published private(set) var repeatOn = false
+
+    func toggleShuffle() {
+        if runModeScript(music: "set shuffle enabled to not shuffle enabled", spotify: "set shuffling to not shuffling") || send("shuffle", script: "") {
+            shuffleOn.toggle()
+        }
+    }
+
+    func toggleRepeat() {
+        let music = "if song repeat is off then\nset song repeat to all\nelse\nset song repeat to off\nend if"
+        if runModeScript(music: music, spotify: "set repeating to not repeating") || send("repeat", script: "") {
+            repeatOn.toggle()
+        }
+    }
+
+    /// Spotify and Music take shuffle and repeat by AppleScript, which is more reliable than the system command.
+    private func runModeScript(music: String, spotify: String) -> Bool {
+        guard let bundle = nowPlaying?.bundleID, ["com.apple.Music", "com.spotify.client"].contains(bundle) else { return false }
+        let name = bundle == "com.apple.Music" ? "Music" : "Spotify"
+        let ok = AppleScript.run("tell application \"\(name)\"\n\(bundle == "com.apple.Music" ? music : spotify)\nend tell") != nil
+        needsAutomationPermission = !ok
+        return ok
+    }
+
+    /// Reads shuffle and repeat from Spotify or Music, so the buttons start out right.
+    func refreshModes() {
+        guard let bundle = nowPlaying?.bundleID, ["com.apple.Music", "com.spotify.client"].contains(bundle) else { return }
+        let name = bundle == "com.apple.Music" ? "Music" : "Spotify"
+        let shuffle = bundle == "com.apple.Music" ? "shuffle enabled" : "shuffling"
+        let repeatQuery = bundle == "com.apple.Music" ? "(song repeat is not off)" : "repeating"
+        guard let result = AppleScript.run("tell application \"\(name)\" to return {\(shuffle), \(repeatQuery)}"),
+              result.numberOfItems == 2 else { return }
+        shuffleOn = result.atIndex(1)?.booleanValue ?? false
+        repeatOn = result.atIndex(2)?.booleanValue ?? false
+    }
+
     func previous() { send("previous", script: "previous track") }
 
     func seek(to seconds: Double) {

@@ -225,7 +225,9 @@ final class SystemMonitor: ObservableObject {
 ///   (a focus session, a call, a full-screen app) and summed up in one banner when that ends.
 @MainActor
 final class NoticeCenter: ObservableObject {
-    enum Style { case compact, banner }
+    /// compact sits beside the camera, banner grows the notch, app is another app's notification:
+    /// its icon on the left, something about it on the right, and one line of content underneath.
+    enum Style { case compact, banner, app }
     /// System alerts always show. Interruptions can be held during quiet time.
     enum Kind { case system, interruption }
 
@@ -248,6 +250,10 @@ final class NoticeCenter: ObservableObject {
         /// The name of the app it came from, for the quiet-time summary.
         var source: String? = nil
         var date = Date()
+        /// The app a notification came from, for its icon and what shows on the right.
+        var bundleID: String? = nil
+        /// How many notifications that app sent in the last minute, this one included.
+        var count: Int = 1
 
         var key: String { "\(title)|\(detail ?? "")" }
 
@@ -295,9 +301,11 @@ final class NoticeCenter: ObservableObject {
         battery: Int? = nil,
         kind: Kind = .system,
         source: String? = nil,
+        bundleID: String? = nil,
+        count: Int = 1,
         seconds: Double = 4
     ) {
-        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint, style: style, image: image, fileURL: fileURL, progress: progress, appURL: appURL, battery: battery, kind: kind, seconds: seconds, source: source)
+        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint, style: style, image: image, fileURL: fileURL, progress: progress, appURL: appURL, battery: battery, kind: kind, seconds: seconds, source: source, bundleID: bundleID, count: count)
         submit(notice)
     }
 
@@ -372,7 +380,7 @@ final class NoticeCenter: ObservableObject {
             var copy = only
             copy.kind = .system
             lastShown[copy.key] = nil
-            submit(Notice(symbol: copy.symbol, title: copy.title, detail: copy.detail, tint: copy.tint, style: .banner, image: copy.image, fileURL: copy.fileURL, progress: copy.progress, appURL: copy.appURL, battery: copy.battery, kind: .system, seconds: copy.seconds, source: copy.source))
+            submit(Notice(symbol: copy.symbol, title: copy.title, detail: copy.detail, tint: copy.tint, style: copy.style == .app ? .app : .banner, image: copy.image, fileURL: copy.fileURL, progress: copy.progress, appURL: copy.appURL, battery: copy.battery, kind: .system, seconds: copy.seconds, source: copy.source, bundleID: copy.bundleID, count: copy.count))
             return
         }
         guard summarizeHeld?() ?? true else { return }

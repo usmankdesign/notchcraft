@@ -3,7 +3,7 @@ import Foundation
 import ServiceManagement
 
 enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
-    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts, prompter, commands, search, meeting
+    case home, media, calendar, shelf, agent, timers, notes, mirror, launch, clipboard, system, toggles, translate, shortcuts, prompter, commands, search, meeting, coding, code, health, activities
 
     var id: String { rawValue }
 
@@ -27,6 +27,10 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .commands: "Commands"
         case .search: "Search"
         case .meeting: "Meeting"
+        case .coding: "AI Coding"
+        case .code: "Pull Requests"
+        case .health: "Health"
+        case .activities: "Live Activities"
         }
     }
 
@@ -50,6 +54,10 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .commands: "command"
         case .search: "magnifyingglass"
         case .meeting: "waveform.badge.mic"
+        case .coding: "chevron.left.forwardslash.chevron.right"
+        case .code: "arrow.triangle.pull"
+        case .health: "heart.fill"
+        case .activities: "bolt.fill"
         }
     }
 
@@ -57,14 +65,18 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
     var preferredWidth: CGFloat {
         switch self {
         case .home, .launch, .shortcuts, .toggles, .system: 1180
-        case .media: 470
-        case .mirror, .timers: 480
+        case .media: 760
+        case .mirror: 480
+        case .timers: 700
         case .shelf, .notes: 520
         case .clipboard, .prompter, .agent: 560
         case .calendar: 660
         case .translate, .commands: 660
         case .search: 760
         case .meeting: 860
+        case .coding, .code: 760
+        case .health: 860
+        case .activities: 620
         }
     }
 
@@ -72,6 +84,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
     var preferredHeight: CGFloat? {
         switch self {
         case .search, .meeting: 430
+        case .coding, .code, .health: 300
         default: nil
         }
     }
@@ -79,7 +92,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
     /// Search opens from its shortcut or the magnifying glass, not as a tab in the row.
     static var choosable: [NotchTab] { allCases.filter { $0 != .search } }
 
-    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .meeting, .shelf, .commands, .toggles, .system, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
+    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .meeting, .coding, .code, .shelf, .commands, .toggles, .system, .health, .activities, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
     /// Tabs added after the first release, shown once to people who already set up their tab order.
     static let addedLater: [NotchTab] = [.toggles, .system, .shortcuts, .translate, .prompter]
 }
@@ -258,6 +271,12 @@ final class SettingsStore: ObservableObject {
         static let airDropRequests = "airDropRequests"
         static let meetingAutoStart = "meetingAutoStart"
         static let meetingAutoAnswer = "meetingAutoAnswer"
+        static let breakReminders = "breakReminders"
+        static let breakEveryMinutes = "breakEveryMinutes"
+        static let waterGoal = "waterGoal"
+        static let gitLabHost = "gitLabHost"
+        static let codeAlerts = "codeAlerts"
+        static let profilesSeeded = "profilesSeeded.v1"
         static let externalActivities = "externalActivities"
         static let hideMenuBarWhileOpen = "hideMenuBarWhileOpen"
         static let artworkGlow = "artworkGlow"
@@ -373,6 +392,14 @@ final class SettingsStore: ObservableObject {
     @Published var meetingAutoStart: Bool { didSet { defaults.set(meetingAutoStart, forKey: Key.meetingAutoStart) } }
     /// The meeting copilot answers the other side's questions as they're asked.
     @Published var meetingAutoAnswer: Bool { didSet { defaults.set(meetingAutoAnswer, forKey: Key.meetingAutoAnswer) } }
+    /// A nudge in the notch after this long at the Mac without a break.
+    @Published var breakReminders: Bool { didSet { defaults.set(breakReminders, forKey: Key.breakReminders) } }
+    @Published var breakEveryMinutes: Int { didSet { defaults.set(breakEveryMinutes, forKey: Key.breakEveryMinutes) } }
+    @Published var waterGoal: Int { didSet { defaults.set(waterGoal, forKey: Key.waterGoal) } }
+    /// The GitLab server for pull requests: gitlab.com or a company's own.
+    @Published var gitLabHost: String { didSet { defaults.set(gitLabHost, forKey: Key.gitLabHost) } }
+    /// An alert in the notch when a pipeline on one of your pull requests passes or fails.
+    @Published var codeAlerts: Bool { didSet { defaults.set(codeAlerts, forKey: Key.codeAlerts) } }
     @Published var externalActivities: Bool { didSet { defaults.set(externalActivities, forKey: Key.externalActivities) } }
     @Published var hideMenuBarWhileOpen: Bool { didSet { defaults.set(hideMenuBarWhileOpen, forKey: Key.hideMenuBarWhileOpen) } }
     @Published var artworkGlow: Bool { didSet { defaults.set(artworkGlow, forKey: Key.artworkGlow) } }
@@ -468,6 +495,11 @@ final class SettingsStore: ObservableObject {
             Key.airDropRequests: true,
             Key.meetingAutoStart: false,
             Key.meetingAutoAnswer: true,
+            Key.breakReminders: true,
+            Key.breakEveryMinutes: 50,
+            Key.waterGoal: 8,
+            Key.gitLabHost: "gitlab.com",
+            Key.codeAlerts: true,
             Key.externalActivities: true,
             Key.hideMenuBarWhileOpen: true,
             Key.artworkGlow: true,
@@ -510,6 +542,18 @@ final class SettingsStore: ObservableObject {
                 chosenTabs.insert(.meeting, at: min(chosenTabs.firstIndex(of: .calendar).map { $0 + 1 } ?? chosenTabs.count, chosenTabs.count))
             }
             d.set(true, forKey: "addedTabs.v5")
+            d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
+        }
+        if !d.bool(forKey: "addedTabs.v6") {
+            let anchor = chosenTabs.firstIndex(of: .meeting).map { $0 + 1 } ?? chosenTabs.count
+            for (offset, tab) in [NotchTab.coding, .code].enumerated() where !chosenTabs.contains(tab) {
+                chosenTabs.insert(tab, at: min(anchor + offset, chosenTabs.count))
+            }
+            let after = chosenTabs.firstIndex(of: .system).map { $0 + 1 } ?? chosenTabs.count
+            for (offset, tab) in [NotchTab.health, .activities].enumerated() where !chosenTabs.contains(tab) {
+                chosenTabs.insert(tab, at: min(after + offset, chosenTabs.count))
+            }
+            d.set(true, forKey: "addedTabs.v6")
             d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
         }
         tabs = chosenTabs
@@ -597,6 +641,15 @@ final class SettingsStore: ObservableObject {
         mutedNotificationApps = d.stringArray(forKey: Key.mutedNotificationApps) ?? []
         profiles = d.data(forKey: Key.profiles).flatMap { try? JSONDecoder().decode([NotchProfile].self, from: $0) } ?? []
         activeProfile = d.string(forKey: "activeProfile")
+        if !d.bool(forKey: Key.profilesSeeded) {
+            d.set(true, forKey: Key.profilesSeeded)
+            if profiles.isEmpty {
+                let storedWidgets = (d.stringArray(forKey: Key.homeWidgets) ?? []).compactMap(HomeWidget.init(rawValue:))
+                let presets = Self.presetProfiles(current: chosenTabs, widgets: d.object(forKey: Key.homeWidgets) == nil ? HomeWidget.defaultSet : storedWidgets)
+                profiles = presets
+                d.set(try? JSONEncoder().encode(presets), forKey: Key.profiles)
+            }
+        }
         lockScreenNotch = d.bool(forKey: Key.lockScreenNotch)
         cursorUsage = d.bool(forKey: Key.cursorUsage)
         lockScreenWidgets = d.bool(forKey: Key.lockScreenWidgets)
@@ -627,6 +680,11 @@ final class SettingsStore: ObservableObject {
         airDropRequests = d.bool(forKey: Key.airDropRequests)
         meetingAutoStart = d.bool(forKey: Key.meetingAutoStart)
         meetingAutoAnswer = d.bool(forKey: Key.meetingAutoAnswer)
+        breakReminders = d.bool(forKey: Key.breakReminders)
+        breakEveryMinutes = max(10, d.integer(forKey: Key.breakEveryMinutes))
+        waterGoal = max(1, d.integer(forKey: Key.waterGoal))
+        gitLabHost = d.string(forKey: Key.gitLabHost) ?? "gitlab.com"
+        codeAlerts = d.bool(forKey: Key.codeAlerts)
         externalActivities = d.bool(forKey: Key.externalActivities)
         hideMenuBarWhileOpen = d.bool(forKey: Key.hideMenuBarWhileOpen)
         artworkGlow = d.bool(forKey: Key.artworkGlow)
@@ -703,6 +761,21 @@ extension SettingsStore {
         quietInFullScreen = profile.quietInFullScreen
         mediaActivityEnabled = profile.mediaActivityEnabled
         activeProfile = profile.name
+    }
+
+    /// Ready-made profiles like MacNotch's: everything, work, personal, focus and a simple set.
+    static func presetProfiles(current: [NotchTab], widgets: [HomeWidget]) -> [NotchProfile] {
+        func make(_ name: String, _ tabs: [NotchTab], _ widgets: [HomeWidget], notifications: Bool = true, quiet: Bool = true) -> NotchProfile {
+            NotchProfile(name: name, tabs: tabs, homeWidgets: widgets, appNotifications: notifications,
+                         quietDuringFocus: quiet, quietDuringCalls: true, quietInFullScreen: true, mediaActivityEnabled: true)
+        }
+        return [
+            make("Everything", current, widgets),
+            make("Work", [.home, .calendar, .meeting, .coding, .code, .agent, .commands, .notes, .clipboard, .timers, .shelf], [.calendar, .reminders, .aiUsage, .focus]),
+            make("Personal", [.home, .media, .calendar, .shelf, .health, .launch, .mirror, .translate], [.media, .weather, .calendar, .lyrics]),
+            make("Focus", [.timers, .health, .notes, .media], [.focus, .media], notifications: false),
+            make("Simple", [.home, .media, .calendar, .shelf], [.media, .calendar, .weather]),
+        ]
     }
 
     func deleteProfile(_ profile: NotchProfile) {

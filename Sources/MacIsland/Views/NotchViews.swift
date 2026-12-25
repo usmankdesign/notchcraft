@@ -8,6 +8,14 @@ struct NotchContainerView: View {
 
     var body: some View {
         NotchRootView(vm: vm)
+            .withServices(services)
+    }
+}
+
+extension View {
+    /// Every service the notch's views read, for the notch itself and for panels opened in a window.
+    func withServices(_ services: Services) -> some View {
+        self
             .environmentObject(services.settings)
             .environmentObject(services.media)
             .environmentObject(services.calendar)
@@ -36,6 +44,11 @@ struct NotchContainerView: View {
             .environmentObject(services.connections)
             .environmentObject(services.power)
             .environmentObject(services.meeting)
+            .environmentObject(services.activityFocus)
+            .environmentObject(services.coding)
+            .environmentObject(services.health)
+            .environmentObject(services.pulls)
+            .environmentObject(services.mirror)
     }
 }
 
@@ -55,6 +68,7 @@ struct NotchRootView: View {
     @EnvironmentObject private var connections: DeviceConnections
     @EnvironmentObject private var power: PowerAlerts
     @EnvironmentObject private var meeting: MeetingCopilot
+    @EnvironmentObject private var activityFocus: ActivityFocus
 
     var body: some View {
         let size = vm.currentSize
@@ -311,6 +325,13 @@ struct ClosedNotchView: View {
                     .frame(height: NotchViewModel.airDropExtraHeight, alignment: .top)
                     .transition(.blurReplace)
             }
+            if case .appNotice(let notice) = activity {
+                AppNoticeLine(notice: notice)
+                    .padding(.horizontal, 16)
+                    .frame(height: NotchViewModel.appNoticeExtraHeight, alignment: .top)
+                    .offset(y: -3)
+                    .transition(.blurReplace.combined(with: .opacity))
+            }
             if case .banner(let notice) = activity {
                 BannerContent(notice: notice)
                     .padding(.horizontal, NotchGeometry.closedTopRadius + 14)
@@ -351,6 +372,16 @@ struct ClosedNotchView: View {
                 .symbolEffect(.bounce, value: notice.id)
         case .banner:
             EmptyView()
+        case .appNotice(let notice):
+            Group {
+                if let icon = notice.image {
+                    Image(nsImage: icon).resizable().interpolation(.high)
+                } else {
+                    Image(systemName: notice.symbol).foregroundStyle(Theme.tint(notice.tint))
+                }
+            }
+            .frame(width: 20, height: 20)
+            .symbolEffect(.bounce, value: notice.id)
         case .copilot:
             RecordingDot()
         case .copilotAnswer:
@@ -423,6 +454,9 @@ struct ClosedNotchView: View {
                 .frame(maxWidth: 118, alignment: .trailing)
         case .banner, .airdrop:
             EmptyView()
+        case .appNotice(let notice):
+            AppNoticeAccessory(notice: notice)
+                .transition(.blurReplace.combined(with: .scale(0.6)))
         case .copilot(let started):
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Text(formatClock(context.date.timeIntervalSince(started)))
@@ -529,6 +563,7 @@ struct ClosedNotchView: View {
             alert.kind == .charging ? "Charging, \(alert.level) percent" : "\(alert.level) percent battery"
         case .device(let connection): connection.battery.map { "\(connection.name) connected, \($0) percent" } ?? "\(connection.name) connected"
         case .banner(let notice): [notice.title, notice.detail].compactMap { $0 }.joined(separator: ", ")
+        case .appNotice(let notice): [notice.source, notice.title, notice.detail].compactMap { $0 }.joined(separator: ", ")
         case .drop: "Drop files to add them to the shelf"
         case .agent(let count): "\(count) agent request waiting"
         case .focus: "\(focus.phase.title), \(formatClock(focus.remaining)) left"
@@ -621,10 +656,8 @@ struct BatteryShape: View {
 struct ExpandedNotchView: View {
     @ObservedObject var vm: NotchViewModel
     @EnvironmentObject private var settings: SettingsStore
-    @EnvironmentObject private var agents: AgentServer
-    @EnvironmentObject private var shelf: ShelfStore
-    @EnvironmentObject private var notes: NotesStore
-    @EnvironmentObject private var system: SystemMonitor
+    @EnvironmentObject private var media: MediaController
+    @ViewState private var showsProfiles = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -633,36 +666,51 @@ struct ExpandedNotchView: View {
             } else {
                 header
             }
-            content
+            PanelContent(vm: vm, tab: vm.tab)
                 .id(vm.tab)
                 .transition(AnyTransition.asymmetric(
                     insertion: AnyTransition(.blurReplace).combined(with: .scale(scale: 0.96, anchor: .top)),
                     removal: AnyTransition(.blurReplace)
                 ))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .overlay(alignment: .bottom) {
+                    if showsProfiles && vm.tab == .home {
+                        ProfileRow { showsProfiles = false }
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
         }
         .padding(.horizontal, 18)
         // Clear of the 46 pt bottom corners, so nothing sits on the curve.
         .padding(.bottom, 28)
         .foregroundStyle(.white)
         .animation(NotchViewModel.tabSpring, value: vm.tab)
+        .animation(.spring(duration: 0.35, bounce: 0.25), value: showsProfiles)
+        .onChange(of: vm.isOpen) { _, open in if !open { showsProfiles = false } }
     }
 
-    /// Tabs sit to the left of the camera, status and controls to its right.
-    /// Panels sit to the left of the camera. Any that don't fit go into a More menu on the right,
-    /// next to pin and Settings, so every panel is always one click away.
     private var cameraGap: CGFloat { vm.geometry.hasHardwareNotch ? vm.baseSize.width + 20 : 20 }
     private var sideWidth: CGFloat { max(120, (vm.openSize.width - NotchGeometry.openSideInset * 2 - 36 - cameraGap) / 2) }
 
-    /// The open panel's name sits top left, like a window title; the tabs live in the dock under the notch.
+    /// The open panel's symbol and name top left, like a window title, with the panel's own chip
+    /// beside it (Home's profile, Now Playing's source); the tabs live in the pill under the notch.
     private var header: some View {
         HStack(spacing: 0) {
-            Text(vm.tab.title)
-                .font(.system(size: 15, weight: .semibold))
-                .lineLimit(1)
-                .contentTransition(.opacity)
-                .frame(width: sideWidth, alignment: .leading)
-                .animation(NotchViewModel.tabSpring, value: vm.tab)
+            HStack(spacing: 8) {
+                Image(systemName: vm.tab.symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.white)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 18)
+                Text(vm.tab.title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+                headerChip
+            }
+            .frame(width: sideWidth, alignment: .leading)
+            .animation(NotchViewModel.tabSpring, value: vm.tab)
             Spacer(minLength: cameraGap)
             HStack(spacing: 6) {
                 if vm.tab == .home {
@@ -674,6 +722,12 @@ struct ExpandedNotchView: View {
                     ) {
                         vm.isPinned = !vm.isEditingWidgets
                         withAnimation(.spring(duration: 0.35, bounce: 0.3)) { vm.isEditingWidgets.toggle() }
+                    }
+                }
+                if PanelWindows.canDetach(vm.tab) {
+                    IconButton(symbol: "arrow.up.left.and.arrow.down.right", label: "Open in a window", size: 26) {
+                        PanelWindows.shared.show(vm.tab, vm: vm)
+                        vm.close()
                     }
                 }
                 IconButton(symbol: "magnifyingglass", label: "Search (⌘⇧Space)", size: 26) {
@@ -694,8 +748,147 @@ struct ExpandedNotchView: View {
         .frame(height: max(vm.baseSize.height, 30))
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var headerChip: some View {
         switch vm.tab {
+        case .home where !settings.profiles.isEmpty:
+            HeaderChip(symbol: "rectangle.stack.fill", text: settings.activeProfile ?? "Profile", isOn: showsProfiles) {
+                vm.isPinned = true
+                showsProfiles.toggle()
+            }
+        case .media:
+            MediaSourceChip()
+        default:
+            EmptyView()
+        }
+    }
+}
+
+/// A small capsule next to the panel's name, for what that panel is showing.
+struct HeaderChip: View {
+    let symbol: String
+    let text: String
+    var isOn = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 9, weight: .bold))
+                Text(text).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .bold))
+                    .rotationEffect(.degrees(isOn ? 90 : 0))
+            }
+            .foregroundStyle(isOn ? Color.black : .white)
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .background(Capsule().fill(isOn ? Color.white : Theme.surface))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressableStyle())
+        .animation(.spring(duration: 0.3, bounce: 0.3), value: isOn)
+    }
+}
+
+/// Profiles in a row: each with how many panels it has. A tap switches to it.
+struct ProfileRow: View {
+    @EnvironmentObject private var settings: SettingsStore
+    let done: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(settings.profiles) { profile in
+                let active = settings.activeProfile == profile.name
+                Button {
+                    withAnimation(NotchViewModel.tabSpring) { settings.apply(profile) }
+                    done()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: Self.symbol(for: profile.name)).font(.system(size: 10, weight: .semibold))
+                        Text(profile.name).font(.system(size: 11.5, weight: .semibold))
+                        Text("\(profile.tabs.count)")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(active ? Color.black.opacity(0.55) : Theme.tertiary)
+                    }
+                    .foregroundStyle(active ? Color.black : .white)
+                    .padding(.horizontal, 10)
+                    .frame(height: 26)
+                    .background(Capsule().fill(active ? Color.white : Theme.surface))
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(PressableStyle())
+            }
+            Button {
+                NotificationCenter.default.post(name: .macislandOpenSettings, object: nil)
+                NotificationCenter.default.post(name: .macislandShowPane, object: SettingsPane.general.rawValue)
+                done()
+            } label: {
+                Image(systemName: "plus").font(.system(size: 11, weight: .bold)).frame(width: 26, height: 26)
+                    .background(Circle().fill(Theme.surface))
+            }
+            .buttonStyle(PressableStyle())
+            .help("Save or edit profiles in Settings › General")
+        }
+        .padding(6)
+        .background(Capsule().fill(Color.black.opacity(0.92)))
+        .overlay(Capsule().stroke(Color.white.opacity(0.1), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.5), radius: 12, y: 4)
+        .padding(.bottom, 4)
+    }
+
+    static func symbol(for name: String) -> String {
+        switch name.lowercased() {
+        case "everything", "quick": "square.grid.2x2.fill"
+        case "work": "briefcase.fill"
+        case "personal": "person.fill"
+        case "focus": "moon.fill"
+        case "plan": "list.clipboard.fill"
+        case "simple": "sparkle"
+        default: "rectangle.stack.fill"
+        }
+    }
+}
+
+/// Now Playing's source: which player's music shows, with a menu to pin one.
+struct MediaSourceChip: View {
+    @EnvironmentObject private var media: MediaController
+    @EnvironmentObject private var settings: SettingsStore
+
+    var body: some View {
+        Menu {
+            Picker("Source", selection: $settings.mediaSource) {
+                ForEach(MediaSourcePreference.allCases) { source in
+                    Text(source.title).tag(source)
+                }
+            }
+            .pickerStyle(.inline)
+            Divider()
+            if let name = media.nowPlaying?.appName {
+                Button("Open \(name)") { media.openSourceApp() }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Circle().fill(media.isPlaying ? Theme.mint : Theme.tertiary).frame(width: 6, height: 6)
+                Text(media.nowPlaying?.appName ?? settings.mediaSource.title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .background(Capsule().fill(Theme.surface))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+    }
+}
+
+/// Which view a panel shows, shared by the notch and by a panel opened in its own window.
+struct PanelContent: View {
+    @ObservedObject var vm: NotchViewModel
+    let tab: NotchTab
+
+    var body: some View {
+        switch tab {
         case .home: HomePanel(vm: vm)
         case .media: MediaPanel()
         case .calendar: CalendarPanel()
@@ -714,6 +907,10 @@ struct ExpandedNotchView: View {
         case .commands: CommandsPanel(vm: vm)
         case .meeting: MeetingPanel(vm: vm)
         case .search: SearchPanel(vm: vm, search: vm.services.search)
+        case .coding: CodingPanel()
+        case .code: PullRequestsPanel()
+        case .health: HealthPanel()
+        case .activities: LiveActivitiesPanel(vm: vm)
         }
     }
 }
@@ -738,19 +935,19 @@ struct TabDock: View {
         .padding(.horizontal, NotchGeometry.dockPadding)
         .frame(height: NotchGeometry.dockHeight)
         .background {
+            // Slim and a little see-through, so it sits under the panel without competing with it.
             if glass {
-                Color.black.opacity(0.28).notchGlass(in: Capsule())
+                Color.black.opacity(0.2).notchGlass(in: Capsule())
             } else {
-                Capsule().fill(Color.black)
+                ZStack {
+                    VisualEffectBackground()
+                    Color.black.opacity(0.62)
+                }
+                .clipShape(Capsule())
             }
         }
-        .clipShape(Capsule())
-        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.5))
-        .background(
-            Capsule()
-                .fill(Color.black.opacity(glass ? 0.01 : 1))
-                .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
-        )
+        .overlay(Capsule().stroke(Color.white.opacity(0.1), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .contentShape(Capsule())
         .environment(\.colorScheme, .dark)
     }
@@ -774,16 +971,16 @@ struct TabButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: tab.symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(isSelected ? Color.black : Theme.secondary)
-                .frame(width: 30, height: 26)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(isSelected ? Color.black : Color.white.opacity(0.7))
+                .frame(width: 26, height: 22)
                 .background(Capsule().fill(isSelected ? Color.white : Color.clear))
                 .overlay(alignment: .topTrailing) {
                     if badge > 0 {
                         Circle()
                             .fill(tab == .agent ? Theme.mint : Theme.accent)
-                            .frame(width: 7, height: 7)
-                            .offset(x: -3, y: 3)
+                            .frame(width: 6, height: 6)
+                            .offset(x: -3, y: 2)
                     }
                 }
                 .contentShape(Capsule())
