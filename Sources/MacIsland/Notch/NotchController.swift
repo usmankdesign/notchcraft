@@ -279,7 +279,13 @@ final class NotchController {
     func open(tab: NotchTab? = nil, pin: Bool = false) {
         panel.keepAboveMenuBar()
         if let tab {
-            vm.tab = tab
+            // A panel that became a section opens its parent on that section.
+            if let merged = tab.mergedInto {
+                if !merged.section.isEmpty { UserDefaults.standard.set(merged.section, forKey: "section." + merged.tab.rawValue) }
+                vm.tab = merged.tab
+            } else {
+                vm.tab = tab
+            }
         } else if !vm.isOpen {
             if let contextual = services.contextTab() {
                 vm.tab = contextual

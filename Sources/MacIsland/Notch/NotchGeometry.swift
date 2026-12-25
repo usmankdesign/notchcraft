@@ -71,12 +71,12 @@ struct NotchGeometry: Equatable {
 
     // The tab dock: a pill of every panel, floating just under the open notch.
     static let dockGap: CGFloat = 10
-    static let dockHeight: CGFloat = 30
-    static let dockPadding: CGFloat = 4
+    static let dockHeight: CGFloat = 38
+    static let dockPadding: CGFloat = 6
     static let dockSpacing: CGFloat = 2
 
     static func dockWidth(tabs: Int) -> CGFloat {
-        CGFloat(tabs) * 26 + CGFloat(max(tabs - 1, 0)) * dockSpacing + dockPadding * 2
+        CGFloat(tabs) * 30 + CGFloat(max(tabs - 1, 0)) * dockSpacing + dockPadding * 2
     }
 
     /// A rect of the given size, centred horizontally and touching the top edge of the screen.

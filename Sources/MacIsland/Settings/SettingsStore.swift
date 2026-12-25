@@ -14,7 +14,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .calendar: "Up Next"
         case .shelf: "Shelf"
         case .agent: "Agents"
-        case .timers: "Timers"
+        case .timers: "Focus"
         case .notes: "Notes"
         case .mirror: "Mirror"
         case .launch: "Launcher"
@@ -67,7 +67,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .home, .launch, .shortcuts, .toggles, .system: 1180
         case .media: 760
         case .mirror: 480
-        case .timers: 700
+        case .timers: 860
         case .shelf, .notes: 520
         case .clipboard, .prompter, .agent: 560
         case .calendar: 660
@@ -84,15 +84,46 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
     var preferredHeight: CGFloat? {
         switch self {
         case .search, .meeting: 430
-        case .coding, .code, .health: 300
+        case .coding: 340
+        case .timers: 336
+        case .shelf, .system, .launch: 284
+        case .code, .health: 300
         default: nil
         }
     }
 
-    /// Search opens from its shortcut or the magnifying glass, not as a tab in the row.
-    static var choosable: [NotchTab] { allCases.filter { $0 != .search } }
+    /// Search opens from its shortcut or the magnifying glass, not as a tab in the row, and the
+    /// panels folded into another one show as that panel's sections.
+    static var choosable: [NotchTab] { allCases.filter { $0 != .search && $0.mergedInto == nil } }
 
-    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .meeting, .coding, .code, .shelf, .commands, .toggles, .system, .health, .activities, .shortcuts, .translate, .prompter, .agent, .timers, .notes, .mirror, .launch, .clipboard]
+    /// Panels that now live inside another, as one of its sections: the parent and the section.
+    var mergedInto: (tab: NotchTab, section: String)? {
+        switch self {
+        case .agent: (.coding, "approvals")
+        case .code: (.coding, "pulls")
+        case .health: (.timers, "health")
+        case .clipboard: (.shelf, "clipboard")
+        case .toggles: (.system, "toggles")
+        case .shortcuts: (.launch, "shortcuts")
+        case .commands: (.launch, "commands")
+        case .activities: (.home, "")
+        default: nil
+        }
+    }
+
+    /// The sections a panel shows across its top, with their symbols.
+    var sections: [(id: String, title: String, symbol: String)] {
+        switch self {
+        case .coding: [("sessions", "Sessions", "chevron.left.forwardslash.chevron.right"), ("approvals", "Approvals", "checkmark.shield.fill"), ("pulls", "Pull Requests", "arrow.triangle.pull")]
+        case .timers: [("timers", "Timers", "timer"), ("health", "Health", "heart.fill")]
+        case .shelf: [("files", "Files", "tray.full.fill"), ("clipboard", "Clipboard", "doc.on.clipboard.fill")]
+        case .system: [("stats", "Stats", "gauge.with.dots.needle.67percent"), ("toggles", "Quick Toggles", "switch.2")]
+        case .launch: [("apps", "Apps", "square.stack.3d.up.fill"), ("shortcuts", "Shortcuts", "square.2.layers.3d.fill"), ("commands", "Commands", "command")]
+        default: []
+        }
+    }
+
+    static let defaultOrder: [NotchTab] = [.home, .media, .calendar, .meeting, .coding, .timers, .shelf, .notes, .system, .launch, .mirror]
     /// Tabs added after the first release, shown once to people who already set up their tab order.
     static let addedLater: [NotchTab] = [.toggles, .system, .shortcuts, .translate, .prompter]
 }
@@ -556,6 +587,16 @@ final class SettingsStore: ObservableObject {
             d.set(true, forKey: "addedTabs.v6")
             d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
         }
+        if !d.bool(forKey: "tabs.merged.v7") {
+            chosenTabs = Self.mergeTabs(chosenTabs)
+            d.set(true, forKey: "tabs.merged.v7")
+            d.set(chosenTabs.map(\.rawValue), forKey: Key.tabs)
+            if let data = d.data(forKey: Key.profiles),
+               var stored = try? JSONDecoder().decode([NotchProfile].self, from: data) {
+                for index in stored.indices { stored[index].tabs = Self.mergeTabs(stored[index].tabs) }
+                d.set(try? JSONEncoder().encode(stored), forKey: Key.profiles)
+            }
+        }
         tabs = chosenTabs
         let storedWidgets = (d.stringArray(forKey: Key.homeWidgets) ?? []).compactMap(HomeWidget.init(rawValue:))
         homeWidgets = d.object(forKey: Key.homeWidgets) == nil ? HomeWidget.defaultSet : storedWidgets
@@ -767,6 +808,22 @@ extension SettingsStore {
         activeProfile = profile.name
     }
 
+    /// Folds panels that became sections into their parent, keeps the order, and drops Translate and
+    /// Prompter from the row (they stay in Settings › Panels for anyone who wants them back).
+    static func mergeTabs(_ tabs: [NotchTab]) -> [NotchTab] {
+        var result: [NotchTab] = []
+        for tab in tabs {
+            if [.translate, .prompter].contains(tab) { continue }
+            let target = tab.mergedInto?.tab ?? tab
+            if !result.contains(target) { result.append(target) }
+        }
+        for tab in [NotchTab.coding, .timers, .mirror] where !result.contains(tab) {
+            let anchor: NotchTab = tab == .coding ? .meeting : (tab == .timers ? .coding : .launch)
+            result.insert(tab, at: result.firstIndex(of: anchor).map { $0 + 1 } ?? result.count)
+        }
+        return result
+    }
+
     /// Ready-made profiles like MacNotch's: everything, work, personal, focus and a simple set.
     static func presetProfiles(current: [NotchTab], widgets: [HomeWidget]) -> [NotchProfile] {
         func make(_ name: String, _ tabs: [NotchTab], _ widgets: [HomeWidget], notifications: Bool = true, quiet: Bool = true) -> NotchProfile {
@@ -774,10 +831,10 @@ extension SettingsStore {
                          quietDuringFocus: quiet, quietDuringCalls: true, quietInFullScreen: true, mediaActivityEnabled: true)
         }
         return [
-            make("Everything", current, widgets),
-            make("Work", [.home, .calendar, .meeting, .coding, .code, .agent, .commands, .notes, .clipboard, .timers, .shelf], [.calendar, .reminders, .aiUsage, .focus]),
-            make("Personal", [.home, .media, .calendar, .shelf, .health, .launch, .mirror, .translate], [.media, .weather, .calendar, .lyrics]),
-            make("Focus", [.timers, .health, .notes, .media], [.focus, .media], notifications: false),
+            make("Everything", mergeTabs(current), widgets),
+            make("Work", [.home, .calendar, .meeting, .coding, .timers, .notes, .shelf, .launch], [.calendar, .reminders, .aiUsage, .focus]),
+            make("Personal", [.home, .media, .calendar, .shelf, .timers, .launch, .mirror], [.media, .weather, .calendar, .lyrics]),
+            make("Focus", [.timers, .notes, .media], [.focus, .media], notifications: false),
             make("Simple", [.home, .media, .calendar, .shelf], [.media, .calendar, .weather]),
         ]
     }

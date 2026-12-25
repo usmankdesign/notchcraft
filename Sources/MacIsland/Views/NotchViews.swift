@@ -136,6 +136,15 @@ struct NotchRootView: View {
                         NotificationCenter.default.post(name: .macislandShowPane, object: SettingsPane.about.rawValue)
                         vm.services.updater.check()
                     }
+                    let running = vm.ongoingActivities.filter { $0.focusKey != nil }
+                    if running.count > 1 {
+                        Menu("Keep in the Notch") {
+                            ForEach(Array(running.enumerated()), id: \.offset) { _, activity in
+                                let key = activity.focusKey ?? ""
+                                Button((activityFocus.key == key ? "✓ " : "") + activity.menuTitle) { activityFocus.toggle(key) }
+                            }
+                        }
+                    }
                     Button("Edit Widgets") {
                         vm.isPinned = true
                         withAnimation(.spring(duration: 0.35, bounce: 0.3)) { vm.tab = .home; vm.isEditingWidgets = true }
@@ -327,10 +336,12 @@ struct ClosedNotchView: View {
                     .transition(.blurReplace)
             }
             if case .appNotice(let notice) = activity {
+                // Centred in the space under the camera, so the gap above the line (to the notch's
+                // bottom) matches the gap below it (to the notch's edge).
                 AppNoticeLine(notice: notice)
                     .id(notice.id)
                     .padding(.horizontal, 18)
-                    .frame(height: NotchViewModel.appNoticeExtraHeight, alignment: .top)
+                    .frame(height: NotchViewModel.appNoticeExtraHeight, alignment: .center)
                     .transition(.opacity)
             }
             if case .banner(let notice) = activity {
@@ -877,11 +888,22 @@ struct MediaSourceChip: View {
 }
 
 /// Which view a panel shows, shared by the notch and by a panel opened in its own window.
+/// Panels with sections (AI Coding, Focus, Shelf, System, Launcher) show their sections across the top.
 struct PanelContent: View {
     @ObservedObject var vm: NotchViewModel
     let tab: NotchTab
 
     var body: some View {
+        if tab.sections.isEmpty {
+            single(tab)
+        } else {
+            SectionedPanel(tab: tab) { section in
+                sectioned(section)
+            }
+        }
+    }
+
+    @ViewBuilder private func single(_ tab: NotchTab) -> some View {
         switch tab {
         case .home: HomePanel(vm: vm)
         case .media: MediaPanel()
@@ -907,9 +929,70 @@ struct PanelContent: View {
         case .activities: LiveActivitiesPanel(vm: vm)
         }
     }
+
+    @ViewBuilder private func sectioned(_ section: String) -> some View {
+        switch (tab, section) {
+        case (.coding, "approvals"): AgentPanel()
+        case (.coding, "pulls"): PullRequestsPanel()
+        case (.coding, _): CodingPanel()
+        case (.timers, "health"): HealthPanel()
+        case (.timers, _): TimersPanel()
+        case (.shelf, "clipboard"): ClipboardPanel()
+        case (.shelf, _): ShelfPanel(vm: vm)
+        case (.system, "toggles"): TogglesPanel()
+        case (.system, _): SystemPanel()
+        case (.launch, "shortcuts"): ShortcutsPanel()
+        case (.launch, "commands"): CommandsPanel(vm: vm)
+        case (.launch, _): LaunchPanel()
+        default: single(tab)
+        }
+    }
 }
 
-/// Every panel in one pill under the open notch, like the dock under MacNotch's dashboard.
+/// A panel's sections as small capsules across the top, remembered per panel.
+struct SectionedPanel<Content: View>: View {
+    let tab: NotchTab
+    @ViewBuilder var content: (String) -> Content
+    @AppStorage private var section: String
+    @EnvironmentObject private var agents: AgentServer
+    @EnvironmentObject private var pulls: PullRequests
+    @EnvironmentObject private var shelf: ShelfStore
+
+    init(tab: NotchTab, @ViewBuilder content: @escaping (String) -> Content) {
+        self.tab = tab
+        self.content = content
+        _section = AppStorage(wrappedValue: tab.sections.first?.id ?? "", "section." + tab.rawValue)
+    }
+
+    var body: some View {
+        let current = tab.sections.contains { $0.id == section } ? section : (tab.sections.first?.id ?? "")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                ForEach(tab.sections, id: \.id) { item in
+                    FilterChip(title: item.title, symbol: item.symbol, count: count(item.id), isOn: current == item.id) {
+                        withAnimation(.spring(duration: 0.35, bounce: 0.2)) { section = item.id }
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            content(current)
+                .id(current)
+                .transition(.blurReplace)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    /// A count where it helps: requests waiting, pull requests to review, files on the shelf.
+    private func count(_ id: String) -> Int? {
+        switch id {
+        case "approvals": agents.queue.isEmpty ? nil : agents.queue.count
+        case "pulls": pulls.toReview.isEmpty ? nil : pulls.toReview.count
+        case "files": shelf.items.isEmpty ? nil : shelf.items.count
+        default: nil
+        }
+    }
+}
+
 struct TabDock: View {
     @ObservedObject var vm: NotchViewModel
     @EnvironmentObject private var settings: SettingsStore
@@ -929,26 +1012,26 @@ struct TabDock: View {
         .padding(.horizontal, NotchGeometry.dockPadding)
         .frame(height: NotchGeometry.dockHeight)
         .background {
-            // Slim and a little see-through, so it sits under the panel without competing with it.
             if glass {
-                Color.black.opacity(0.2).notchGlass(in: Capsule())
+                Color.black.opacity(0.28).notchGlass(in: Capsule())
             } else {
-                ZStack {
-                    VisualEffectBackground()
-                    Color.black.opacity(0.62)
-                }
-                .clipShape(Capsule())
+                Capsule().fill(Color.black)
             }
         }
-        .overlay(Capsule().stroke(Color.white.opacity(0.1), lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+        .clipShape(Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.5))
+        .background(
+            Capsule()
+                .fill(Color.black.opacity(glass ? 0.01 : 1))
+                .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+        )
         .contentShape(Capsule())
         .environment(\.colorScheme, .dark)
     }
 
     private func badge(for tab: NotchTab) -> Int {
         switch tab {
-        case .agent: agents.queue.count
+        case .agent, .coding: agents.queue.count
         case .shelf: shelf.items.count
         case .notes: notes.openTodoCount
         default: 0
@@ -965,16 +1048,16 @@ struct TabButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: tab.symbol)
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(isSelected ? Color.black : Color.white.opacity(0.7))
-                .frame(width: 26, height: 22)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(isSelected ? Color.black : Theme.secondary)
+                .frame(width: 30, height: 26)
                 .background(Capsule().fill(isSelected ? Color.white : Color.clear))
                 .overlay(alignment: .topTrailing) {
                     if badge > 0 {
                         Circle()
-                            .fill(tab == .agent ? Theme.mint : Theme.accent)
-                            .frame(width: 6, height: 6)
-                            .offset(x: -3, y: 2)
+                            .fill(tab == .agent || tab == .coding ? Theme.mint : Theme.accent)
+                            .frame(width: 7, height: 7)
+                            .offset(x: -3, y: 3)
                     }
                 }
                 .contentShape(Capsule())

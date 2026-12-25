@@ -105,7 +105,7 @@ struct CommandsPanel: View {
             list.append(Command(id: "p." + profile.name, title: profile.name, kind: "Profile", symbol: "person.crop.square.fill") { settings.apply(profile) })
         }
         for tab in settings.tabs where tab != .commands {
-            list.append(Command(id: "tab." + tab.rawValue, title: tab.title, kind: "Panel", symbol: tab.symbol) { vm.tab = tab })
+            list.append(Command(id: "tab." + tab.rawValue, title: tab.title, kind: "Panel", symbol: tab.symbol) { vm.open(tab: tab) })
         }
         for name in shortcuts.all.prefix(60) {
             list.append(Command(id: "s." + name, title: name, kind: "Shortcut", symbol: "square.2.layers.3d.fill") { shortcuts.run(name) })

@@ -78,6 +78,21 @@ extension LiveActivity {
         default: nil
         }
     }
+
+    /// What the activity is called in the right-click menu's "Keep in the Notch".
+    var menuTitle: String {
+        switch self {
+        case .agent: "Agent requests"
+        case .copilot: "Meeting notes"
+        case .focus: "Pomodoro"
+        case .timer: "Timer"
+        case .meeting: "Next event"
+        case .media: "Now Playing"
+        case .lowBattery: "Battery"
+        case .app(let activity): activity.title
+        default: "Activity"
+        }
+    }
 }
 
 @MainActor
@@ -111,7 +126,7 @@ final class NotchViewModel: ObservableObject {
     static let airDropWidth: CGFloat = 430
     static let peekExtraHeight: CGFloat = 15
     /// One line of a notification under the camera, like the song's name in the media peek.
-    static let appNoticeExtraHeight: CGFloat = 26
+    static let appNoticeExtraHeight: CGFloat = 30
     static let appNoticeMaxWidth: CGFloat = 500
     static let waveHoverExtraHeight: CGFloat = 8
     /// The spring for switching panels: quick, with a little overshoot, like NotchNook's.

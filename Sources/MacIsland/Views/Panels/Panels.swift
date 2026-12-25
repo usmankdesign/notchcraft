@@ -74,7 +74,7 @@ struct HomePanel: View {
             VStack(spacing: 8) {
                 statusTile(symbol: "tray.full.fill", value: "\(shelf.items.count)", label: "On shelf") { vm.tab = .shelf }
                 statusTile(symbol: "checklist", value: "\(notes.openTodoCount)", label: "To-dos") { vm.tab = .notes }
-                statusTile(symbol: "terminal.fill", value: "\(agents.queue.count)", label: "Waiting") { vm.tab = .agent }
+                statusTile(symbol: "terminal.fill", value: "\(agents.queue.count)", label: "Waiting") { vm.open(tab: .agent) }
             }
             .frame(width: 112)
         case .system:
@@ -1254,6 +1254,12 @@ private struct AgendaCard: View {
     let event: UpcomingEvent
     let now: Date
     var compact = false
+    @EnvironmentObject private var meeting: MeetingCopilot
+
+    /// Notes can start from fifteen minutes before a meeting until it ends.
+    private var canTakeNotes: Bool {
+        !event.isAllDay && event.end > now && event.start.timeIntervalSince(now) < 15 * 60
+    }
 
     var body: some View {
         let tint = Color(nsColor: event.color)
@@ -1265,6 +1271,16 @@ private struct AgendaCard: View {
                 Text(timeText).font(.system(size: compact ? 10 : 11, weight: .medium)).foregroundStyle(bright.opacity(0.8)).lineLimit(1)
             }
             Spacer(minLength: 4)
+            if canTakeNotes {
+                Button { if !meeting.isRunning { meeting.begin() } } label: {
+                    Label(meeting.isRunning ? "Taking notes" : "Notes", systemImage: meeting.isRunning ? "record.circle" : "waveform.badge.mic")
+                        .font(.system(size: 11, weight: .bold)).foregroundStyle(meeting.isRunning ? Theme.red : .white)
+                        .padding(.horizontal, 9).frame(height: 22)
+                        .background(Capsule().fill(meeting.isRunning ? Theme.red.opacity(0.18) : Color.white.opacity(0.14)))
+                }
+                .buttonStyle(PressableStyle())
+                .help(meeting.isRunning ? "The meeting copilot is taking notes" : "Start the meeting copilot for this event")
+            }
             if let url = event.meetingURL, !event.isAllDay, event.end > now {
                 Button { NSWorkspace.shared.open(url) } label: {
                     Text("Join").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
