@@ -16,7 +16,8 @@ final class CodingSessions: ObservableObject {
     }
 
     struct Session: Identifiable, Equatable {
-        let id: String
+        /// The agent's own session id, used to resume it.
+        let sessionID: String
         let agent: Agent
         let file: URL
         var title: String
@@ -26,6 +27,9 @@ final class CodingSessions: ObservableObject {
         var tokens: Int
         var started: Date
         var updated: Date
+
+        /// The file, since a resumed conversation can share its session id with an earlier one.
+        var id: String { file.path }
 
         var project: String { cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Unknown folder" }
         /// Written to in the last two minutes, so the agent is most likely still working.
@@ -78,14 +82,14 @@ final class CodingSessions: ObservableObject {
     /// Opens Terminal in the session's folder and picks the conversation up where it left off.
     func resume(_ session: Session) {
         let folder = session.cwd ?? FileManager.default.homeDirectoryForCurrentUser.path
-        let command = session.agent == .claude ? "claude --resume \(session.id)" : "codex resume \(session.id)"
+        let command = session.agent == .claude ? "claude --resume \(session.sessionID)" : "codex resume \(session.sessionID)"
         let script = """
         #!/bin/zsh -l
         cd \(Self.shellQuote(folder)) || exit 1
         clear
         \(command)
         """
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("macisland-resume-\(session.id.prefix(8)).command")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("macisland-resume-\(session.sessionID.prefix(8)).command")
         do {
             try script.write(to: url, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
@@ -228,7 +232,7 @@ final class CodingSessions: ObservableObject {
         }
         guard let heading = summary ?? title else { return nil }
         let count = approximate ? max(userMessages + assistantIDs.count, lines.count / 3) : userMessages + assistantIDs.count
-        return Session(id: id, agent: .claude, file: url, title: clean(heading), cwd: cwd, model: model.map(shortModel),
+        return Session(sessionID: id, agent: .claude, file: url, title: clean(heading), cwd: cwd, model: model.map(shortModel),
                        messages: count, tokens: tokens, started: started ?? modified, updated: modified)
     }
 
@@ -273,7 +277,7 @@ final class CodingSessions: ObservableObject {
             }
         }
         guard let title else { return nil }
-        return Session(id: id, agent: .codex, file: url, title: clean(title), cwd: cwd, model: model,
+        return Session(sessionID: id, agent: .codex, file: url, title: clean(title), cwd: cwd, model: model,
                        messages: messages, tokens: tokens, started: started ?? modified, updated: modified)
     }
 
