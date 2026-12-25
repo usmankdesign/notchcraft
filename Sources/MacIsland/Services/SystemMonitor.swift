@@ -254,6 +254,8 @@ final class NoticeCenter: ObservableObject {
         var bundleID: String? = nil
         /// How many notifications that app sent in the last minute, this one included.
         var count: Int = 1
+        /// A song change: artwork on the left, the live music wave on the right.
+        var isMedia = false
 
         var key: String { "\(title)|\(detail ?? "")" }
 
@@ -303,9 +305,10 @@ final class NoticeCenter: ObservableObject {
         source: String? = nil,
         bundleID: String? = nil,
         count: Int = 1,
+        isMedia: Bool = false,
         seconds: Double = 4
     ) {
-        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint, style: style, image: image, fileURL: fileURL, progress: progress, appURL: appURL, battery: battery, kind: kind, seconds: seconds, source: source, bundleID: bundleID, count: count)
+        let notice = Notice(symbol: symbol, title: title, detail: detail, tint: tint, style: style, image: image, fileURL: fileURL, progress: progress, appURL: appURL, battery: battery, kind: kind, seconds: seconds, source: source, bundleID: bundleID, count: count, isMedia: isMedia)
         submit(notice)
     }
 
@@ -380,7 +383,7 @@ final class NoticeCenter: ObservableObject {
             var copy = only
             copy.kind = .system
             lastShown[copy.key] = nil
-            submit(Notice(symbol: copy.symbol, title: copy.title, detail: copy.detail, tint: copy.tint, style: copy.style == .app ? .app : .banner, image: copy.image, fileURL: copy.fileURL, progress: copy.progress, appURL: copy.appURL, battery: copy.battery, kind: .system, seconds: copy.seconds, source: copy.source, bundleID: copy.bundleID, count: copy.count))
+            submit(Notice(symbol: copy.symbol, title: copy.title, detail: copy.detail, tint: copy.tint, style: copy.style == .app ? .app : .banner, image: copy.image, fileURL: copy.fileURL, progress: copy.progress, appURL: copy.appURL, battery: copy.battery, kind: .system, seconds: copy.seconds, source: copy.source, bundleID: copy.bundleID, count: copy.count, isMedia: copy.isMedia))
             return
         }
         guard summarizeHeld?() ?? true else { return }

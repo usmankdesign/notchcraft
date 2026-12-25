@@ -147,7 +147,9 @@ final class NotchViewModel: ObservableObject {
         if let connection = services.connections.current { return .device(connection) }
         if let notice = services.notices.current {
             switch notice.style {
-            case .banner: return .banner(notice)
+            // Every alert shows the one way, like an app notification; only progress and battery
+            // banners keep their larger layout, since they draw a ring or a battery.
+            case .banner: return notice.progress == nil && notice.battery == nil ? .appNotice(notice) : .banner(notice)
             case .app: return .appNotice(notice)
             case .compact: return .notice(notice)
             }
@@ -321,6 +323,9 @@ final class NotchViewModel: ObservableObject {
     /// A click on the closed notch: like a tap on the Dynamic Island, it goes to what the activity is about.
     func activate(_ activity: LiveActivity) {
         switch activity {
+        case .appNotice(let notice) where notice.isMedia:
+            services.notices.dismiss()
+            open(tab: .media)
         case .banner(let notice), .notice(let notice), .appNotice(let notice):
             if let url = notice.fileURL {
                 QuickLook.shared.show([url])

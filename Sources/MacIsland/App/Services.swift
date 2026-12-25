@@ -156,7 +156,8 @@ final class Services {
         }
         media.onTrackChange = { track, artwork in
             guard settingsRef.trackChangePeek else { return }
-            notices.show(track.title, detail: track.artist, symbol: "music.note", tint: .accent, style: .banner, image: artwork, kind: .interruption, seconds: 2.5)
+            notices.show(track.title, detail: track.artist, symbol: "music.note", tint: .accent, style: .app, image: artwork, kind: .interruption,
+                         source: track.appName, bundleID: track.bundleID, isMedia: true, seconds: 3)
         }
         let activities = self.activities
         let focus = self.focus

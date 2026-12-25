@@ -13,6 +13,8 @@ enum AppNoticeStyle {
         case count(Int)
         /// "now", when there's one notification from an app we know nothing about.
         case now
+        /// The music's live wave, for a song change.
+        case wave
 
         var width: CGFloat {
             switch self {
@@ -20,6 +22,7 @@ enum AppNoticeStyle {
             case .symbol(_, _, let count): 16 + (count > 1 ? 4 + NotchViewModel.width("\(count)", size: 11, weight: .bold) : 0)
             case .count(let count): max(20, NotchViewModel.width("\(count)", size: 11, weight: .bold) + 12)
             case .now: NotchViewModel.width("now", size: 11, weight: .semibold)
+            case .wave: 24
             }
         }
     }
@@ -67,7 +70,13 @@ enum AppNoticeStyle {
     ]
 
     static func accessory(for notice: NoticeCenter.Notice) -> Accessory {
+        if notice.isMedia { return .wave }
         let bundle = notice.bundleID ?? ""
+        if notice.bundleID == nil {
+            // MacIsland's own alerts (a timer, a device, a reminder to stand): the symbol on the right
+            // when a picture takes the left, otherwise "now".
+            return notice.image != nil ? .symbol(notice.symbol, Theme.tint(notice.tint), 1) : .now
+        }
         if let tint = chat[bundle] {
             return .avatar(initials(notice.title), tint)
         }
@@ -143,7 +152,25 @@ struct AppNoticeAccessory: View {
             Text("now")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.white.opacity(0.5))
+        case .wave:
+            NoticeWave()
         }
+    }
+}
+
+/// The live music wave, in the artwork's colour, for song changes.
+private struct NoticeWave: View {
+    @EnvironmentObject private var media: MediaController
+    @EnvironmentObject private var settings: SettingsStore
+
+    var body: some View {
+        EqualizerView(
+            isPlaying: media.isPlaying,
+            tint: settings.waveUsesArtworkColor ? media.artworkTint : Color(white: 0.62),
+            height: 12,
+            bars: 4
+        )
+        .frame(width: 24)
     }
 }
 
@@ -170,12 +197,22 @@ struct AppNoticeIcon: View {
 
     var body: some View {
         Group {
-            if let icon = notice.image {
+            if let icon = notice.image, notice.bundleID != nil, !notice.isMedia {
+                // An app's own icon already has its shape.
                 Image(nsImage: icon).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+            } else if let picture = notice.image {
+                // Album art or a picture: filled and rounded like a tiny app icon.
+                Image(nsImage: picture).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             } else {
+                // MacIsland's own alerts: the symbol on a tile in its colour, like a system app's icon.
+                let tint = notice.tint == .white ? Color(white: 0.3) : Theme.tint(notice.tint)
                 Image(systemName: notice.symbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.tint(notice.tint))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 22, height: 22)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(LinearGradient(colors: [tint, tint.opacity(0.78)], startPoint: .top, endPoint: .bottom)))
             }
         }
         .frame(width: 22, height: 22)
