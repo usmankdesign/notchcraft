@@ -126,7 +126,7 @@ final class NotchViewModel: ObservableObject {
     static let airDropWidth: CGFloat = 430
     static let peekExtraHeight: CGFloat = 15
     /// One line of a notification under the camera, like the song's name in the media peek.
-    static let appNoticeExtraHeight: CGFloat = 30
+    static let appNoticeExtraHeight: CGFloat = 34
     static let appNoticeMaxWidth: CGFloat = 500
     static let waveHoverExtraHeight: CGFloat = 8
     /// The spring for switching panels: quick, with a little overshoot, like NotchNook's.

@@ -336,12 +336,12 @@ struct ClosedNotchView: View {
                     .transition(.blurReplace)
             }
             if case .appNotice(let notice) = activity {
-                // Centred in the space under the camera, so the gap above the line (to the notch's
-                // bottom) matches the gap below it (to the notch's edge).
+                // 7 pt under the camera's notch, and a little more below it, so the line sits clear of the curve.
                 AppNoticeLine(notice: notice)
                     .id(notice.id)
                     .padding(.horizontal, 18)
-                    .frame(height: NotchViewModel.appNoticeExtraHeight, alignment: .center)
+                    .padding(.top, 7)
+                    .frame(height: NotchViewModel.appNoticeExtraHeight, alignment: .top)
                     .transition(.opacity)
             }
             if case .banner(let notice) = activity {
