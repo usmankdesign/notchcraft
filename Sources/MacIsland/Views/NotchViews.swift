@@ -751,7 +751,7 @@ struct ExpandedNotchView: View {
     @ViewBuilder private var headerChip: some View {
         switch vm.tab {
         case .home where !settings.profiles.isEmpty:
-            HeaderChip(symbol: "rectangle.stack.fill", text: settings.activeProfile ?? "Profile", isOn: showsProfiles) {
+            HeaderChip(symbol: ProfileRow.symbol(for: settings.activeProfile ?? ""), text: settings.activeProfile ?? "Profiles", isOn: showsProfiles) {
                 vm.isPinned = true
                 showsProfiles.toggle()
             }
