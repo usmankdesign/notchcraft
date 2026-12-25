@@ -972,21 +972,30 @@ enum AppCamera {
 struct LaunchPanel: View {
     @EnvironmentObject private var launch: LaunchStore
     @ViewState private var mode = 0
+    /// Set when the Launcher's sections pick the view, so this panel shows no picker of its own.
+    var fixedMode: Int? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                SegmentedPicker(options: [(0, "Apps"), (1, "Shortcuts"), (2, "Links")], selection: $mode)
-                Spacer()
-                IconButton(symbol: "slider.horizontal.3", label: "Edit in Settings", size: 26) {
-                    NotificationCenter.default.post(name: .macislandOpenSettings, object: nil)
+            if fixedMode == nil {
+                HStack {
+                    SegmentedPicker(options: [(0, "Apps"), (1, "Shortcuts"), (2, "Links")], selection: $mode)
+                    Spacer()
+                    editButton
                 }
             }
-            switch mode {
+            switch fixedMode ?? mode {
             case 0: appsView
             case 1: shortcutsView
             default: linksView
             }
+        }
+    }
+
+    private var editButton: some View {
+        IconButton(symbol: "slider.horizontal.3", label: "Edit in Settings", size: 26) {
+            NotificationCenter.default.post(name: .macislandOpenSettings, object: nil)
+            NotificationCenter.default.post(name: .macislandShowPane, object: SettingsPane.launcher.rawValue)
         }
     }
 

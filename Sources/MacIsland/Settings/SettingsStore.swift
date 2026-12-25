@@ -118,7 +118,7 @@ enum NotchTab: String, CaseIterable, Identifiable, Codable, Hashable {
         case .timers: [("timers", "Timers", "timer"), ("health", "Health", "heart.fill")]
         case .shelf: [("files", "Files", "tray.full.fill"), ("clipboard", "Clipboard", "doc.on.clipboard.fill")]
         case .system: [("stats", "Stats", "gauge.with.dots.needle.67percent"), ("toggles", "Quick Toggles", "switch.2")]
-        case .launch: [("apps", "Apps", "square.stack.3d.up.fill"), ("shortcuts", "Shortcuts", "square.2.layers.3d.fill"), ("commands", "Commands", "command")]
+        case .launch: [("apps", "Apps", "square.stack.3d.up.fill"), ("links", "Links", "link"), ("shortcuts", "Shortcuts", "square.2.layers.3d.fill"), ("commands", "Commands", "command")]
         default: []
         }
     }

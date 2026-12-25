@@ -943,7 +943,8 @@ struct PanelContent: View {
         case (.system, _): SystemPanel()
         case (.launch, "shortcuts"): ShortcutsPanel()
         case (.launch, "commands"): CommandsPanel(vm: vm)
-        case (.launch, _): LaunchPanel()
+        case (.launch, "links"): LaunchPanel(fixedMode: 2)
+        case (.launch, _): LaunchPanel(fixedMode: 0)
         default: single(tab)
         }
     }
