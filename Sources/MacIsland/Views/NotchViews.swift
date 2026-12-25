@@ -642,8 +642,8 @@ struct ExpandedNotchView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(.horizontal, 18)
-        // Clear of the 32 pt bottom corners, so nothing sits on the curve.
-        .padding(.bottom, 22)
+        // Clear of the 46 pt bottom corners, so nothing sits on the curve.
+        .padding(.bottom, 28)
         .foregroundStyle(.white)
         .animation(NotchViewModel.tabSpring, value: vm.tab)
     }
