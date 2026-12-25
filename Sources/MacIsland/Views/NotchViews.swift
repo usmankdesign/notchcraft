@@ -1047,11 +1047,10 @@ struct DeviceBatteryRing: View {
     }
 }
 
-/// The battery as macOS 27 draws it in the menu bar: a solid pill that fills to the level, the
-/// percentage inside it, a bolt while charging, and a small cap. Red at 20% or below, green while
-/// charging above that, white otherwise.
+/// Apple's own battery symbol (SF Symbols), at the level's step and coloured like the iPhone's:
+/// red at 20% or below, green while charging above that, white otherwise.
 struct PowerBattery: View {
-    static let width: CGFloat = 33
+    static let width: CGFloat = 27
     let level: Int
     let charging: Bool
 
@@ -1060,39 +1059,24 @@ struct PowerBattery: View {
         return charging ? Color(red: 0.2, green: 0.84, blue: 0.29) : .white
     }
 
-    var body: some View {
-        let clamped = min(max(level, 0), 100)
-        let tint = Self.tint(level: clamped, charging: charging)
-        let shape = RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-        HStack(spacing: 1.5) {
-            ZStack {
-                shape.fill(tint.opacity(0.32))
-                GeometryReader { proxy in
-                    Rectangle()
-                        .fill(tint)
-                        .frame(width: max(2, proxy.size.width * CGFloat(clamped) / 100))
-                }
-                .clipShape(shape)
-                HStack(spacing: 0.5) {
-                    Text("\(clamped)")
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                        .monospacedDigit()
-                    if charging {
-                        Image(systemName: "bolt.fill")
-                            .font(.system(size: 6.5, weight: .black))
-                    }
-                }
-                .foregroundStyle(tint == .white ? Color.black.opacity(0.75) : .white)
-                .shadow(color: .black.opacity(0.25), radius: 0.5)
-            }
-            .frame(width: 29, height: 14)
-            Capsule()
-                .fill(tint.opacity(clamped >= 97 ? 1 : 0.45))
-                .frame(width: 2, height: 5)
+    static func symbol(for level: Int) -> String {
+        switch level {
+        case ..<13: "battery.0percent"
+        case ..<38: "battery.25percent"
+        case ..<63: "battery.50percent"
+        case ..<88: "battery.75percent"
+        default: "battery.100percent"
         }
-        .frame(width: Self.width)
-        .animation(.spring(duration: 0.6), value: clamped)
-        .accessibilityLabel("\(clamped) percent\(charging ? ", charging" : "")")
+    }
+
+    var body: some View {
+        Image(systemName: Self.symbol(for: level))
+            .font(.system(size: 15, weight: .regular))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(Self.tint(level: level, charging: charging))
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: Self.width)
+            .accessibilityLabel("\(level) percent\(charging ? ", charging" : "")")
     }
 }
 
