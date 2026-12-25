@@ -182,6 +182,7 @@ struct NotchRootView: View {
         if case .banner = vm.liveActivity { return 22 }
         if case .airdrop = vm.liveActivity { return 30 }
         if case .copilotAnswer = vm.liveActivity { return 30 }
+        if case .appNotice = vm.liveActivity { return 20 }
         return NotchGeometry.closedBottomRadius
     }
 }
@@ -327,10 +328,10 @@ struct ClosedNotchView: View {
             }
             if case .appNotice(let notice) = activity {
                 AppNoticeLine(notice: notice)
-                    .padding(.horizontal, 16)
+                    .id(notice.id)
+                    .padding(.horizontal, 18)
                     .frame(height: NotchViewModel.appNoticeExtraHeight, alignment: .top)
-                    .offset(y: -3)
-                    .transition(.blurReplace.combined(with: .opacity))
+                    .transition(.opacity)
             }
             if case .banner(let notice) = activity {
                 BannerContent(notice: notice)
@@ -373,15 +374,8 @@ struct ClosedNotchView: View {
         case .banner:
             EmptyView()
         case .appNotice(let notice):
-            Group {
-                if let icon = notice.image {
-                    Image(nsImage: icon).resizable().interpolation(.high)
-                } else {
-                    Image(systemName: notice.symbol).foregroundStyle(Theme.tint(notice.tint))
-                }
-            }
-            .frame(width: 20, height: 20)
-            .symbolEffect(.bounce, value: notice.id)
+            AppNoticeIcon(notice: notice)
+                .id(notice.id)
         case .copilot:
             RecordingDot()
         case .copilotAnswer:
@@ -456,7 +450,7 @@ struct ClosedNotchView: View {
             EmptyView()
         case .appNotice(let notice):
             AppNoticeAccessory(notice: notice)
-                .transition(.blurReplace.combined(with: .scale(0.6)))
+                .id(notice.id)
         case .copilot(let started):
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Text(formatClock(context.date.timeIntervalSince(started)))
@@ -681,8 +675,8 @@ struct ExpandedNotchView: View {
                 }
         }
         .padding(.horizontal, 18)
-        // Clear of the 46 pt bottom corners, so nothing sits on the curve.
-        .padding(.bottom, 28)
+        // Clear of the 40 pt bottom corners, so nothing sits on the curve.
+        .padding(.bottom, 26)
         .foregroundStyle(.white)
         .animation(NotchViewModel.tabSpring, value: vm.tab)
         .animation(.spring(duration: 0.35, bounce: 0.25), value: showsProfiles)

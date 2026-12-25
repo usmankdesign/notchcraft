@@ -16,7 +16,7 @@ enum AppNoticeStyle {
 
         var width: CGFloat {
             switch self {
-            case .avatar: 20
+            case .avatar: 22
             case .symbol(_, _, let count): 16 + (count > 1 ? 4 + NotchViewModel.width("\(count)", size: 11, weight: .bold) : 0)
             case .count(let count): max(20, NotchViewModel.width("\(count)", size: 11, weight: .bold) + 12)
             case .now: NotchViewModel.width("now", size: 11, weight: .semibold)
@@ -96,74 +96,175 @@ enum AppNoticeStyle {
 /// The right-hand side of an app notification in the closed notch.
 struct AppNoticeAccessory: View {
     let notice: NoticeCenter.Notice
+    @ViewState private var shown = false
 
     var body: some View {
+        content
+            .scaleEffect(shown ? 1 : 0.4)
+            .opacity(shown ? 1 : 0)
+            .onAppear {
+                withAnimation(.spring(duration: 0.45, bounce: 0.45).delay(0.08)) { shown = true }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         switch AppNoticeStyle.accessory(for: notice) {
         case .avatar(let initials, let tint):
+            // A contact-style avatar: the app's colour, a soft top light, a hairline edge.
             Text(initials)
-                .font(.system(size: initials.count > 1 ? 8.5 : 10, weight: .bold, design: .rounded))
+                .font(.system(size: initials.count > 1 ? 9 : 10.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
-                .frame(width: 20, height: 20)
-                .background(Circle().fill(tint.gradient))
+                .frame(width: 22, height: 22)
+                .background(
+                    Circle().fill(LinearGradient(colors: [tint.opacity(0.95), tint.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+                )
+                .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.5))
                 .overlay(alignment: .topTrailing) {
-                    if notice.count > 1 {
-                        Text("\(notice.count)")
-                            .font(.system(size: 7.5, weight: .heavy, design: .rounded))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 3)
-                            .frame(minWidth: 11, minHeight: 11)
-                            .background(Capsule().fill(Theme.red))
-                            .offset(x: 5, y: -4)
-                    }
+                    if notice.count > 1 { CountBadge(count: notice.count).offset(x: 6, y: -5) }
                 }
         case .symbol(let symbol, let tint, let count):
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Image(systemName: symbol)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
                     .foregroundStyle(tint)
                     .frame(width: 16)
                 if count > 1 {
                     Text("\(count)")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(.white)
+                        .contentTransition(.numericText())
                 }
             }
         case .count(let count):
-            Text("\(count)")
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .padding(.horizontal, 6)
-                .frame(minWidth: 20, minHeight: 16)
-                .background(Capsule().fill(Theme.red))
+            CountBadge(count: count)
         case .now:
             Text("now")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.secondary)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.5))
         }
     }
 }
 
-/// The notification's one line under the camera.
+/// The red count, like an app icon's badge.
+private struct CountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text(count > 99 ? "99+" : "\(count)")
+            .font(.system(size: 8.5, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 3.5)
+            .frame(minWidth: 13, minHeight: 13)
+            .background(Capsule().fill(Theme.red))
+            .overlay(Capsule().stroke(Color.black, lineWidth: 1.5))
+    }
+}
+
+/// The notification's app icon on the left, with a little pop as it lands.
+struct AppNoticeIcon: View {
+    let notice: NoticeCenter.Notice
+    @ViewState private var shown = false
+
+    var body: some View {
+        Group {
+            if let icon = notice.image {
+                Image(nsImage: icon).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+            } else {
+                Image(systemName: notice.symbol)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.tint(notice.tint))
+            }
+        }
+        .frame(width: 22, height: 22)
+        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+        .scaleEffect(shown ? 1 : 0.5)
+        .opacity(shown ? 1 : 0)
+        .onAppear {
+            withAnimation(.spring(duration: 0.45, bounce: 0.4)) { shown = true }
+        }
+    }
+}
+
+/// The notification under the camera: who or what in white, then what it says, on one line.
+/// A long one glides along after a moment instead of being cut off, with soft edges.
 struct AppNoticeLine: View {
     let notice: NoticeCenter.Notice
+    @ViewState private var shown = false
 
     var body: some View {
         let line = AppNoticeStyle.line(for: notice)
-        HStack(spacing: 6) {
-            Text(line.title)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(.white)
-                .layoutPriority(1)
-            if !line.text.isEmpty {
-                Text(line.text)
-                    .font(.system(size: 11.5, weight: .regular))
-                    .foregroundStyle(Color.white.opacity(0.72))
+        GlideLine {
+            HStack(spacing: 6) {
+                Text(line.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                if !line.text.isEmpty {
+                    Text(line.text)
+                        .font(.system(size: 12, weight: .regular))
+                        .foregroundStyle(Color.white.opacity(0.62))
+                }
             }
         }
-        .lineLimit(1)
-        .truncationMode(.tail)
-        .frame(maxWidth: .infinity)
+        .offset(y: shown ? 0 : 5)
+        .opacity(shown ? 1 : 0)
+        .blur(radius: shown ? 0 : 3)
+        .onAppear {
+            withAnimation(.spring(duration: 0.5, bounce: 0.2).delay(0.1)) { shown = true }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One line that's centred when it fits and glides when it doesn't, fading at both edges.
+struct GlideLine<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @ViewState private var contentWidth: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let overflow = contentWidth - proxy.size.width
+            let glides = overflow > 1 && !reduceMotion
+            TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !glides)) { context in
+                HStack(spacing: 32) {
+                    measured
+                    if glides { content().fixedSize() }
+                }
+                .offset(x: glides ? -offset(context.date, travel: contentWidth + 32) : 0)
+                .frame(width: proxy.size.width, alignment: glides ? .leading : .center)
+            }
+            .mask {
+                if glides {
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.07),
+                                           .init(color: .black, location: 0.93), .init(color: .clear, location: 1)],
+                                   startPoint: .leading, endPoint: .trailing)
+                } else {
+                    Color.black
+                }
+            }
+        }
+        .frame(height: 16)
+        .clipped()
+    }
+
+    private var measured: some View {
+        content()
+            .fixedSize()
+            .background(GeometryReader { inner in
+                Color.clear
+                    .onAppear { contentWidth = inner.size.width }
+                    .onChange(of: inner.size.width) { _, width in contentWidth = width }
+            })
+    }
+
+    /// Holds for a beat so the start can be read, glides at 34 points a second, and loops seamlessly.
+    private func offset(_ date: Date, travel: CGFloat) -> CGFloat {
+        let speed: CGFloat = 34, pause: Double = 1.4
+        let cycle = Double(travel / speed) + pause
+        let t = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
+        return t < pause ? 0 : CGFloat(t - pause) * speed
     }
 }

@@ -111,8 +111,8 @@ final class NotchViewModel: ObservableObject {
     static let airDropWidth: CGFloat = 430
     static let peekExtraHeight: CGFloat = 15
     /// One line of a notification under the camera, like the song's name in the media peek.
-    static let appNoticeExtraHeight: CGFloat = 22
-    static let appNoticeMaxWidth: CGFloat = 460
+    static let appNoticeExtraHeight: CGFloat = 26
+    static let appNoticeMaxWidth: CGFloat = 500
     static let waveHoverExtraHeight: CGFloat = 8
     /// The spring for switching panels: quick, with a little overshoot, like NotchNook's.
     static let tabSpring = Animation.spring(duration: 0.45, bounce: 0.32, blendDuration: 0.25)
@@ -247,7 +247,7 @@ final class NotchViewModel: ObservableObject {
         }
         if case .appNotice(let notice) = activity {
             height = base.height + Self.appNoticeExtraHeight
-            let line = min(Self.appNoticeMaxWidth, Self.appNoticeLineWidth(notice) + (NotchGeometry.closedTopRadius + 16) * 2)
+            let line = min(Self.appNoticeMaxWidth, max(340, Self.appNoticeLineWidth(notice) + (NotchGeometry.closedTopRadius + 18) * 2))
             wing = max(wing, (line - base.width - NotchGeometry.closedTopRadius * 2) / 2)
         }
         if case .airdrop = activity {
@@ -428,7 +428,7 @@ final class NotchViewModel: ObservableObject {
     /// The notification's one line, title then body, at the size it's drawn.
     static func appNoticeLineWidth(_ notice: NoticeCenter.Notice) -> CGFloat {
         let body = AppNoticeStyle.line(for: notice)
-        return width(body.title, size: 11.5, weight: .semibold) + (body.text.isEmpty ? 0 : 6 + width(body.text, size: 11.5, weight: .regular))
+        return width(body.title, size: 12, weight: .semibold) + (body.text.isEmpty ? 0 : 6 + width(body.text, size: 12, weight: .regular))
     }
 
     /// The clock's text with every digit as "8", so the width only changes when the format does (e.g. past an hour).

@@ -477,14 +477,19 @@ final class MouseTracker {
 }
 
 
-/// A black strip over the menu bar while the notch is open, so the menu bar's items and the app's
-/// menus step back and the open notch reads as the only thing at the top of the screen, as on iPhone.
-/// A click on it closes the notch. Nothing is changed in macOS itself.
+/// Hides the menu bar while the notch is open, the way MacNotch does: a strip of your own wallpaper,
+/// cropped and scaled exactly as macOS draws it, fades in over the menu bar, so its items dissolve and
+/// only the desktop shows. No black bar, nothing changed in macOS, and no Screen Recording permission.
+/// Windows never reach under the menu bar, so the wallpaper is always what's behind it.
+/// A click on the strip closes the notch.
 @MainActor
 final class MenuBarCover {
     private let screen: NSScreen
     private let onClick: () -> Void
     private var window: NSPanel?
+    private var imageView: NSImageView?
+    private var cacheKey: String?
+    private var cachedStrip: NSImage?
 
     init(screen: NSScreen, onClick: @escaping () -> Void) {
         self.screen = screen
@@ -499,14 +504,17 @@ final class MenuBarCover {
 
     func show() {
         let height = self.height
-        guard height > 0, screen.visibleFrame.maxY < screen.frame.maxY else { return }
+        guard height > 0, screen.visibleFrame.maxY < screen.frame.maxY,
+              let strip = wallpaperStrip(height: height) else { return }
         let frame = CGRect(x: screen.frame.minX, y: screen.frame.maxY - height, width: screen.frame.width, height: height)
         let window = self.window ?? makeWindow()
-        window.setFrame(frame, display: false)
-        window.alphaValue = window.isVisible ? window.alphaValue : 0
+        imageView?.image = strip
+        window.setFrame(frame, display: true)
+        if !window.isVisible { window.alphaValue = 0 }
         window.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.2
+            context.duration = 0.28
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             window.animator().alphaValue = 1
         }
     }
@@ -514,7 +522,8 @@ final class MenuBarCover {
     func hide() {
         guard let window, window.isVisible else { return }
         NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.22
+            context.duration = 0.24
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
             window.animator().alphaValue = 0
         }, completionHandler: {
             MainActor.assumeIsolated {
@@ -529,10 +538,61 @@ final class MenuBarCover {
         window = nil
     }
 
+    // MARK: The wallpaper behind the menu bar
+
+    /// The top of the desktop picture, placed the way System Settings › Wallpaper places it
+    /// (fill, fit, stretch or centre). Cached until the picture, its options or the display change.
+    private func wallpaperStrip(height: CGFloat) -> NSImage? {
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.desktopImageURL(for: screen) else { return nil }
+        let options = workspace.desktopImageOptions(for: screen) ?? [:]
+        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0
+        let size = screen.frame.size
+        let key = "\(url.path)|\(modified)|\(options.description)|\(size.width)x\(size.height)|\(height)"
+        if key == cacheKey, let cachedStrip { return cachedStrip }
+
+        guard let picture = NSImage(contentsOf: url),
+              let cgImage = picture.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        // Pixels to points as macOS does: an image is laid out at the display's scale.
+        let scale = screen.backingScaleFactor
+        let natural = CGSize(width: CGFloat(cgImage.width) / scale, height: CGFloat(cgImage.height) / scale)
+        let scaling = (options[.imageScaling] as? NSNumber).flatMap { NSImageScaling(rawValue: $0.uintValue) } ?? .scaleProportionallyUpOrDown
+        let clipping = (options[.allowClipping] as? NSNumber)?.boolValue ?? true
+        let fill = (options[.fillColor] as? NSColor) ?? .black
+
+        let drawn: CGSize
+        switch scaling {
+        case .scaleAxesIndependently:
+            drawn = size
+        case .scaleNone:
+            drawn = natural
+        case .scaleProportionallyDown:
+            let factor = min(1, min(size.width / natural.width, size.height / natural.height))
+            drawn = CGSize(width: natural.width * factor, height: natural.height * factor)
+        default:
+            let wide = size.width / natural.width, tall = size.height / natural.height
+            let factor = clipping ? max(wide, tall) : min(wide, tall)
+            drawn = CGSize(width: natural.width * factor, height: natural.height * factor)
+        }
+        // Centred on the display, in top-left coordinates.
+        let placed = CGRect(x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2, width: drawn.width, height: drawn.height)
+
+        let strip = NSImage(size: CGSize(width: size.width, height: height), flipped: true) { bounds in
+            fill.setFill()
+            bounds.fill()
+            NSGraphicsContext.current?.imageInterpolation = .high
+            picture.draw(in: placed, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            return true
+        }
+        cacheKey = key
+        cachedStrip = strip
+        return strip
+    }
+
     private func makeWindow() -> NSPanel {
         let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        panel.isOpaque = true
-        panel.backgroundColor = .black
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.isFloatingPanel = true
         panel.level = NSWindow.Level(rawValue: NotchPanel.notchLevel.rawValue - 1)
@@ -541,7 +601,13 @@ final class MenuBarCover {
         panel.hidesOnDeactivate = false
         let view = ClickView()
         view.onClick = onClick
+        let image = NSImageView()
+        image.imageScaling = .scaleAxesIndependently
+        image.autoresizingMask = [.width, .height]
+        view.addSubview(image)
         panel.contentView = view
+        image.frame = view.bounds
+        imageView = image
         window = panel
         return panel
     }
@@ -550,5 +616,6 @@ final class MenuBarCover {
         var onClick: (() -> Void)?
         override func mouseDown(with event: NSEvent) { onClick?() }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
     }
 }

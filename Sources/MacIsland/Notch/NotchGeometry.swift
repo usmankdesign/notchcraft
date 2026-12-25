@@ -25,7 +25,7 @@ struct NotchGeometry: Equatable {
     /// bottom corners, so nothing runs into the curve however small the flare is set.
     static var openSideInset: CGFloat { openTopRadius + 20 }
     static let closedBottomRadius: CGFloat = 10
-    static let openBottomRadius: CGFloat = 46
+    static let openBottomRadius: CGFloat = 40
     /// Extra width on each side of the camera when a live activity shows.
     static let activityWing: CGFloat = 40
     static let dropWing: CGFloat = 72
