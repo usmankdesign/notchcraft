@@ -680,8 +680,10 @@ struct ExpandedNotchView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 // With the profiles up, the whole panel blurs and dims behind them, like MacNotch;
                 // a click on it puts them away.
-                .blur(radius: showsProfiles ? 14 : 0)
-                .opacity(showsProfiles ? 0.45 : 1)
+                // A light frosted step back, not a smear: a little blur, a little dimming, a touch smaller.
+                .blur(radius: showsProfiles ? 4 : 0)
+                .opacity(showsProfiles ? 0.62 : 1)
+                .scaleEffect(showsProfiles ? 0.985 : 1, anchor: .top)
                 .allowsHitTesting(!showsProfiles)
                 .overlay {
                     if showsProfiles {
@@ -1022,14 +1024,9 @@ struct TabDock: View {
         .frame(height: NotchGeometry.dockHeight)
         .background {
             // Blurred like the Dock and Control Center: the desktop shows softly through it.
-            if glass {
-                Color.black.opacity(0.12).notchGlass(in: Capsule())
-            } else {
-                ZStack {
-                    VisualEffectBackground(material: .hudWindow)
-                    Color.black.opacity(0.28)
-                }
-            }
+            // Liquid Glass on macOS 26 and later, the system's own material for floating controls,
+            // tinted dark so the icons stay legible on any wallpaper or window.
+            Color.black.opacity(glass ? 0.18 : 0.32).notchGlass(in: Capsule())
         }
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 0.6))
