@@ -639,17 +639,17 @@ final class SettingsStore: ObservableObject {
         prompterText = d.string(forKey: Key.prompterText) ?? ""
         appNotifications = d.bool(forKey: Key.appNotifications)
         mutedNotificationApps = d.stringArray(forKey: Key.mutedNotificationApps) ?? []
-        profiles = d.data(forKey: Key.profiles).flatMap { try? JSONDecoder().decode([NotchProfile].self, from: $0) } ?? []
+        var loadedProfiles = d.data(forKey: Key.profiles).flatMap { try? JSONDecoder().decode([NotchProfile].self, from: $0) } ?? []
         activeProfile = d.string(forKey: "activeProfile")
         if !d.bool(forKey: Key.profilesSeeded) {
             d.set(true, forKey: Key.profilesSeeded)
-            if profiles.isEmpty {
+            if loadedProfiles.isEmpty {
                 let storedWidgets = (d.stringArray(forKey: Key.homeWidgets) ?? []).compactMap(HomeWidget.init(rawValue:))
-                let presets = Self.presetProfiles(current: chosenTabs, widgets: d.object(forKey: Key.homeWidgets) == nil ? HomeWidget.defaultSet : storedWidgets)
-                profiles = presets
-                d.set(try? JSONEncoder().encode(presets), forKey: Key.profiles)
+                loadedProfiles = Self.presetProfiles(current: chosenTabs, widgets: d.object(forKey: Key.homeWidgets) == nil ? HomeWidget.defaultSet : storedWidgets)
+                d.set(try? JSONEncoder().encode(loadedProfiles), forKey: Key.profiles)
             }
         }
+        profiles = loadedProfiles
         lockScreenNotch = d.bool(forKey: Key.lockScreenNotch)
         cursorUsage = d.bool(forKey: Key.cursorUsage)
         lockScreenWidgets = d.bool(forKey: Key.lockScreenWidgets)
