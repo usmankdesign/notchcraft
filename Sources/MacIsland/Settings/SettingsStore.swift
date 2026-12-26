@@ -484,7 +484,7 @@ final class SettingsStore: ObservableObject {
             Key.screenshotActivity: true,
             Key.screenshotsToShelf: true,
             Key.downloadActivity: true,
-            Key.cornerRadius: 20.0,
+            Key.cornerRadius: Radius.card,
             Key.tabShortcuts: true,
             Key.widgetDividers: true,
             Key.agentSound: false,

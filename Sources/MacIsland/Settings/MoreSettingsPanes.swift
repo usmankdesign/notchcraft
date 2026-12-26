@@ -212,8 +212,8 @@ struct KeyCaps: View {
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .padding(.horizontal, 7)
                     .frame(minWidth: 24, minHeight: 22)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.08)))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
+                    .background(RoundedRectangle(cornerRadius: Radius.xs, style: .continuous).fill(Color.primary.opacity(0.08)))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.xs, style: .continuous).stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
             }
         }
     }

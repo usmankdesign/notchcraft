@@ -71,7 +71,7 @@ struct HomeMediaWidget: View {
     var body: some View {
         if let track = media.nowPlaying {
             HStack(spacing: 14) {
-                ArtworkView(image: media.artwork ?? media.appIcon(), size: 92, radius: 16)
+                ArtworkView(image: media.artwork ?? media.appIcon(), size: 92, radius: Radius.tile)
                     .shadow(color: media.artworkTint.opacity(0.35), radius: 14, y: 4)
                     .onTapGesture { media.openSourceApp() }
                     .help("Open \(track.appName)")
@@ -96,7 +96,7 @@ struct HomeMediaWidget: View {
             .frame(maxHeight: .infinity, alignment: .center)
         } else {
             HStack(spacing: 14) {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
                     .fill(Theme.card)
                     .frame(width: 92, height: 92)
                     .overlay(Image(systemName: "music.note").font(.system(size: 26, weight: .medium)).foregroundStyle(Theme.tertiary))

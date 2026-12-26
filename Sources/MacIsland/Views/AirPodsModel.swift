@@ -164,7 +164,7 @@ enum AirPodsModel {
         for rect in [CGRect(x: 120, y: 200, width: 280, height: 46),
                      CGRect(x: 40, y: 110, width: 36, height: 110),
                      CGRect(x: 296, y: 110, width: 36, height: 110)] {
-            context.addPath(CGPath(roundedRect: rect, cornerWidth: 14, cornerHeight: 14, transform: nil))
+            context.addPath(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).path(in: rect).cgPath)
         }
         context.fillPath()
         return context.makeImage()

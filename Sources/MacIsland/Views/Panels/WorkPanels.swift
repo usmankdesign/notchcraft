@@ -112,7 +112,7 @@ struct CodingPanel: View {
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(session.agent.tint)
                     .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(session.agent.tint.opacity(0.16)))
+                    .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(session.agent.tint.opacity(0.16)))
                 if session.isActive {
                     Circle().fill(Theme.mint).frame(width: 8, height: 8).overlay(Circle().stroke(Color.black, lineWidth: 1.5)).offset(x: 2, y: 2)
                 }
@@ -140,7 +140,7 @@ struct CodingPanel: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(hovered == session.id ? Theme.surface : .clear))
+        .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(hovered == session.id ? Theme.surface : .clear))
         .contentShape(Rectangle())
         .onHover { hovered = $0 ? session.id : (hovered == session.id ? nil : hovered) }
         .onTapGesture { openTranscript(session) }
@@ -195,7 +195,7 @@ struct CodingTranscriptView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(selection == session.id ? Theme.surfaceStrong : .clear))
+                            .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(selection == session.id ? Theme.surfaceStrong : .clear))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -359,7 +359,7 @@ struct PullRequestsPanel: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(Theme.card))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -498,7 +498,7 @@ struct HealthPanel: View {
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+                    .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(Theme.card))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
@@ -603,8 +603,8 @@ struct LiveActivitiesPanel: View {
                 }
             }
             .frame(width: 30, height: 30)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.surface))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(Theme.surface))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(info.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 Text(isFirst ? "In the notch now" : (info.subtitle ?? "Waiting its turn"))
@@ -617,8 +617,8 @@ struct LiveActivitiesPanel: View {
                 .buttonStyle(PillButtonStyle(kind: focused ? .accent : .neutral))
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(focused ? Theme.accent : .clear, lineWidth: 1))
+        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).stroke(focused ? Theme.accent : .clear, lineWidth: 1))
     }
 
     private func describe(_ activity: LiveActivity) -> (title: String, subtitle: String?, symbol: String, tint: Color, image: NSImage?) {

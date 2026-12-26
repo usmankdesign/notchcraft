@@ -111,7 +111,7 @@ struct HomePanel: View {
             }
             .padding(.horizontal, 10)
             .frame(maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(Theme.card))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
@@ -135,7 +135,7 @@ struct MediaPanel: View {
     var body: some View {
         if let track = media.nowPlaying {
             HStack(spacing: 18) {
-                ArtworkView(image: media.artwork ?? media.appIcon(), size: 104, radius: 20)
+                ArtworkView(image: media.artwork ?? media.appIcon(), size: 104, radius: Radius.card)
                     .shadow(color: .black.opacity(0.4), radius: 10, y: 6)
                     .overlay(alignment: .bottomTrailing) {
                         if let icon = media.appIcon() {
@@ -343,7 +343,7 @@ struct ShelfPanel: View {
         if vm.isFileDragging || vm.isDropTargeted {
             DropTargets()
         } else if shelf.items.isEmpty {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
                 .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
                 .foregroundStyle(Theme.tertiary)
                 .overlay {
@@ -422,7 +422,7 @@ struct DropTarget: View {
         }
         .foregroundStyle(isTargeted ? Color.black : .white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(isTargeted ? Theme.accent : Theme.card))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(isTargeted ? Theme.accent : Theme.card))
         .scaleEffect(isTargeted ? 1.03 : 1)
         .animation(.spring(duration: 0.25, bounce: 0.3), value: isTargeted)
         .onDrop(of: [UTType.fileURL], isTargeted: $isTargeted) { providers in
@@ -458,7 +458,7 @@ struct ShelfTile: View {
         }
         .padding(8)
         .frame(width: 104, height: 108)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(isHovering ? Theme.surfaceStrong : Theme.card))
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(isHovering ? Theme.surfaceStrong : Theme.card))
         .overlay(alignment: .topLeading) {
             if item.isPinned {
                 Image(systemName: "pin.fill")
@@ -565,7 +565,7 @@ struct AgentPanel: View {
                 }
                 .frame(maxHeight: 60)
                 .padding(10)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
+                .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.card))
                 HStack(spacing: 8) {
                     Text("⌘↩ allow · ⌘⌫ deny")
                         .font(.system(size: 11))
@@ -612,7 +612,7 @@ struct AgentPanel: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+                    .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(Theme.card))
                 }
             }
         }
@@ -767,7 +767,7 @@ struct TimersPanel: View {
         }
         .padding(.horizontal, 8)
         .frame(height: 26)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? tint.opacity(0.14) : .clear))
+        .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(selected ? tint.opacity(0.14) : .clear))
         .contentShape(Rectangle())
         .onTapGesture { focus.select(phase) }
     }
@@ -819,7 +819,7 @@ struct NotesPanel: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(notes.selectedNote?.id == note.id ? Theme.surfaceStrong : Color.clear))
+                            .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(notes.selectedNote?.id == note.id ? Theme.surfaceStrong : Color.clear))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -839,14 +839,14 @@ struct NotesPanel: View {
                 .font(.system(size: 13))
                 .scrollContentBackground(.hidden)
                 .padding(8)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
+                .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.card))
             } else {
                 Button {
                     notes.newNote()
                 } label: {
                     Label("Write a note", systemImage: "square.and.pencil")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
+                        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.card))
                 }
                 .buttonStyle(.plain)
             }
@@ -867,7 +867,7 @@ struct NotesPanel: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card))
+            .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(Theme.card))
 
             ScrollView {
                 VStack(spacing: 4) {
@@ -918,11 +918,11 @@ struct MirrorPanel: View {
     var body: some View {
         HStack(spacing: 14) {
             ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.card)
+                RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Theme.card)
                 switch model.status {
                 case .running:
                     CameraPreview(controller: camera)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                 case .starting:
                     ProgressView().controlSize(.small)
                 case .unavailable:
@@ -1044,7 +1044,7 @@ struct LaunchPanel: View {
                                 }
                                 .padding(.horizontal, 10)
                                 .frame(height: 32)
-                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card))
+                                .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(Theme.card))
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(PressableStyle())
@@ -1071,7 +1071,7 @@ struct LaunchPanel: View {
                                 }
                                 .padding(.horizontal, 10)
                                 .frame(height: 32)
-                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card))
+                                .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(Theme.card))
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(PressableStyle())
@@ -1143,7 +1143,7 @@ struct ClipboardPanel: View {
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 7)
-                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.card))
+                            .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(Theme.card))
                         }
                     }
                 }
@@ -1302,7 +1302,7 @@ private struct AgendaCard: View {
         .padding(.vertical, compact ? 4 : 6)
         .padding(.leading, 7)
         .padding(.trailing, 8)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(tint.opacity(0.16)))
+        .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(tint.opacity(0.16)))
         .fixedSize(horizontal: false, vertical: true)
     }
 

@@ -36,7 +36,7 @@ struct CommandsPanel: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 34)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.surface))
+            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(Theme.surface))
 
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
@@ -55,7 +55,7 @@ struct CommandsPanel: View {
                             }
                             .padding(.horizontal, 8)
                             .frame(height: 40)
-                            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
+                            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(Theme.card))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle())
@@ -383,8 +383,8 @@ struct WidgetEditor: View {
         }
         .padding(.horizontal, 12)
         .frame(height: added ? 74 : 36)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 0.5))
+        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).stroke(Color.white.opacity(0.1), lineWidth: 0.5))
     }
 }
 
@@ -500,7 +500,7 @@ private struct LimitRing: View {
                     .stroke(tint, style: StrokeStyle(lineWidth: 6, lineCap: .round))
                     .rotationEffect(.degrees(-90))
                     .shadow(color: tint.opacity(0.45), radius: 6)
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
                     .fill(brand.opacity(0.18))
                     .frame(width: 32, height: 32)
                     .overlay(Image(systemName: glyph).font(.system(size: 15, weight: .bold)).foregroundStyle(brand))

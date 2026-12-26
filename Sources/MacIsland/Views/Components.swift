@@ -47,6 +47,26 @@ extension View {
     }
 }
 
+/// Corner radii for every rounded shape in MacIsland, always drawn with Apple's continuous curve.
+/// They nest like Apple's: a shape inside another keeps the outer radius minus the space between them,
+/// so the open notch's 40 pt corners hold 20 pt cards at 20 pt in, which hold 12 pt rows, and so on.
+enum Radius {
+    /// Badges, tags, small artwork.
+    static let xs: CGFloat = 6
+    /// Icon tiles, chips, small controls.
+    static let sm: CGFloat = 10
+    /// Rows inside a card.
+    static let row: CGFloat = 12
+    /// Buttons and mid-size tiles.
+    static let md: CGFloat = 14
+    /// Large tiles.
+    static let tile: CGFloat = 16
+    /// Cards and widgets, concentric with the open notch.
+    static let card: CGFloat = 20
+    /// Sheets and the biggest cards, like the Lock Screen's Now Playing.
+    static let sheet: CGFloat = 28
+}
+
 /// Scales down slightly while pressed, like a control on iOS.
 struct PressableStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -68,8 +88,8 @@ struct Card<Content: View>: View {
         content()
             .padding(bare ? 4 : padding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(bare ? Color.clear : Theme.card))
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(bare ? 0 : 0.06), lineWidth: 0.5))
+            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(bare ? Color.clear : Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).stroke(Color.white.opacity(bare ? 0 : 0.06), lineWidth: 0.5))
     }
 }
 
@@ -144,29 +164,34 @@ struct NotchShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         let top = min(topRadius, rect.width / 4)
-        let bottom = min(bottomRadius, rect.height / 2, (rect.width - top * 2) / 2)
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        // A true circular arc, like the display's own corners.
-        path.addArc(tangent1End: CGPoint(x: rect.minX + top, y: rect.minY),
-                    tangent2End: CGPoint(x: rect.minX + top, y: rect.minY + top),
-                    radius: top)
-        // Continuous corners: the curve starts further along each edge and eases in, like Apple's squircles.
-        let reach = min(bottom * 1.28, (rect.width - top * 2) / 2, rect.height)
-        let handle = reach * 0.62
-        path.addLine(to: CGPoint(x: rect.minX + top, y: rect.maxY - reach))
-        path.addCurve(to: CGPoint(x: rect.minX + top + reach, y: rect.maxY),
-                      control1: CGPoint(x: rect.minX + top, y: rect.maxY - reach + handle),
-                      control2: CGPoint(x: rect.minX + top + reach - handle, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.maxX - top - reach, y: rect.maxY))
-        path.addCurve(to: CGPoint(x: rect.maxX - top, y: rect.maxY - reach),
-                      control1: CGPoint(x: rect.maxX - top - reach + handle, y: rect.maxY),
-                      control2: CGPoint(x: rect.maxX - top, y: rect.maxY - reach + handle))
-        path.addLine(to: CGPoint(x: rect.maxX - top, y: rect.minY + top))
-        path.addArc(tangent1End: CGPoint(x: rect.maxX - top, y: rect.minY),
-                    tangent2End: CGPoint(x: rect.maxX, y: rect.minY),
-                    radius: top)
-        path.closeSubpath()
+        let body = CGRect(x: rect.minX + top, y: rect.minY, width: max(0, rect.width - top * 2), height: rect.height)
+        let bottom = min(bottomRadius, body.height / 2, body.width / 2)
+        // The bottom corners are Apple's own continuous curve (the squircle of app icons and iPhone
+        // corners), drawn by SwiftUI itself rather than approximated.
+        var path = UnevenRoundedRectangle(
+            topLeadingRadius: 0, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: 0,
+            style: .continuous
+        ).path(in: body)
+        guard top > 0 else { return path }
+        // The shoulders flow out into the top edge with a true arc, like the display's own corners.
+        // Each reaches half a point into the body, so no seam shows where they meet.
+        let overlap: CGFloat = 0.5
+        var left = Path()
+        left.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        left.addArc(tangent1End: CGPoint(x: rect.minX + top, y: rect.minY),
+                    tangent2End: CGPoint(x: rect.minX + top, y: rect.minY + top), radius: top)
+        left.addLine(to: CGPoint(x: rect.minX + top + overlap, y: rect.minY + top))
+        left.addLine(to: CGPoint(x: rect.minX + top + overlap, y: rect.minY))
+        left.closeSubpath()
+        var right = Path()
+        right.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+        right.addArc(tangent1End: CGPoint(x: rect.maxX - top, y: rect.minY),
+                     tangent2End: CGPoint(x: rect.maxX - top, y: rect.minY + top), radius: top)
+        right.addLine(to: CGPoint(x: rect.maxX - top - overlap, y: rect.minY + top))
+        right.addLine(to: CGPoint(x: rect.maxX - top - overlap, y: rect.minY))
+        right.closeSubpath()
+        path.addPath(left)
+        path.addPath(right)
         return path
     }
 }

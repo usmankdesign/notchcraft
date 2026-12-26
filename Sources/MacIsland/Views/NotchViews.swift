@@ -425,7 +425,7 @@ struct ClosedNotchView: View {
         case .meeting:
             Image(systemName: "video.fill").foregroundStyle(Theme.accent)
         case .media:
-            ArtworkView(image: media.artwork ?? media.appIcon(), size: 20, radius: 6)
+            ArtworkView(image: media.artwork ?? media.appIcon(), size: 20, radius: Radius.xs)
         case .app(let activity):
             if let icon = activity.appIcon {
                 Image(nsImage: icon).resizable().frame(width: 20, height: 20)
@@ -592,7 +592,7 @@ struct BannerContent: View {
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 40, height: 40)
-                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
                     .onDrag { notice.fileURL.flatMap { NSItemProvider(contentsOf: $0) } ?? NSItemProvider() }
             } else {
                 Image(systemName: notice.symbol)
@@ -634,7 +634,7 @@ struct BatteryShape: View {
         let fill: Color = charging ? Theme.mint : (level <= 20 ? Theme.red : .white)
         HStack(spacing: 2) {
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
                     .stroke(Color.white.opacity(0.45), lineWidth: 1.5)
                 RoundedRectangle(cornerRadius: 4.5, style: .continuous)
                     .fill(fill)
@@ -1103,7 +1103,7 @@ struct BatteryGlyph: View {
                         .frame(width: 22)
                 }
             }
-            RoundedRectangle(cornerRadius: 1).fill(Theme.secondary).frame(width: 1.5, height: 4)
+            RoundedRectangle(cornerRadius: 1, style: .continuous).fill(Theme.secondary).frame(width: 1.5, height: 4)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery \(battery.level) percent\(battery.isCharging ? ", charging" : "")")

@@ -203,7 +203,7 @@ struct AppNoticeIcon: View {
             } else if let picture = notice.image {
                 // Album art or a picture: filled and rounded like a tiny app icon.
                 Image(nsImage: picture).resizable().interpolation(.high).aspectRatio(contentMode: .fill)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.xs, style: .continuous))
             } else {
                 // MacIsland's own alerts: the symbol on a tile in its colour, like a system app's icon.
                 let tint = notice.tint == .white ? Color(white: 0.3) : Theme.tint(notice.tint)
@@ -211,7 +211,7 @@ struct AppNoticeIcon: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 22, height: 22)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .background(RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
                         .fill(LinearGradient(colors: [tint, tint.opacity(0.78)], startPoint: .top, endPoint: .bottom)))
             }
         }

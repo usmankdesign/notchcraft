@@ -205,8 +205,8 @@ struct TogglesPanel: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, minHeight: 72)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card))
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Theme.card))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         }
         .buttonStyle(PressableStyle())
         .animation(.spring(duration: 0.3, bounce: 0.3), value: on)
@@ -479,7 +479,7 @@ struct ShortcutTile: View {
         Button { shortcuts.run(name) } label: {
             HStack(spacing: 8) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(color(for: name).gradient)
+                    RoundedRectangle(cornerRadius: Radius.xs, style: .continuous).fill(color(for: name).gradient)
                     if shortcuts.running == name {
                         ProgressView().controlSize(.mini).tint(.white)
                     } else {
@@ -495,8 +495,8 @@ struct ShortcutTile: View {
             }
             .padding(.horizontal, 8)
             .frame(height: compact ? 32 : 40)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.card))
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(Theme.card))
+            .contentShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         }
         .buttonStyle(PressableStyle())
         .contextMenu {
@@ -564,7 +564,7 @@ struct SystemMiniCard: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.05)))
+        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Color.white.opacity(0.05)))
     }
 }
 
@@ -630,7 +630,7 @@ struct PrompterPanel: View {
                     .font(.system(size: 14))
                     .scrollContentBackground(.hidden)
                     .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
+                    .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.card))
                     .overlay(alignment: .topLeading) {
                         if settings.prompterText.isEmpty {
                             Text("Paste or type your script, then press play")

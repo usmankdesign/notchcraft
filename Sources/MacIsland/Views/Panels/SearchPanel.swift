@@ -225,7 +225,7 @@ struct SearchRow: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
                 .fill(isSelected ? Color.white.opacity(0.12) : Color.clear)
         )
         .contentShape(Rectangle())

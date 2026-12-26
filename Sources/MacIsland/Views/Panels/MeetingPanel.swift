@@ -113,7 +113,7 @@ private struct TranscriptColumn: View {
             }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Theme.surface))
     }
 }
 
@@ -177,7 +177,7 @@ private struct CopilotColumn: View {
             .scrollIndicators(.never)
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Theme.surface))
     }
 }
 
@@ -212,7 +212,7 @@ private struct CopilotCardView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(9)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(Color.white.opacity(0.06)))
     }
 }
 
@@ -237,7 +237,7 @@ private struct NotesColumn: View {
             }
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Theme.surface))
     }
 }
 
@@ -306,7 +306,7 @@ private struct MeetingHomeView: View {
             .foregroundStyle(Theme.tertiary)
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Theme.surface))
     }
 
     private var subtitle: String {
@@ -336,7 +336,7 @@ private struct MeetingHomeView: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 32)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.06)))
+            .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(Color.white.opacity(0.06)))
             if let answer = meeting.askAnswer, !answer.isEmpty {
                 ScrollView {
                     Text(answer)
@@ -351,7 +351,7 @@ private struct MeetingHomeView: View {
         }
         .padding(12)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Theme.surface))
     }
 
     private var recentCard: some View {
@@ -401,7 +401,7 @@ private struct MeetingHomeView: View {
         }
         .padding(12)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.surface))
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Theme.surface))
     }
 }
 

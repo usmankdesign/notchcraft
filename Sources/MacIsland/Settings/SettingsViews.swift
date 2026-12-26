@@ -950,7 +950,7 @@ struct AgentsPane: View {
             .textSelection(.enabled)
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+            .background(RoundedRectangle(cornerRadius: Radius.xs, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
     }
 
     private var statusText: String {
@@ -1146,7 +1146,7 @@ struct AboutPane: View {
         }
         .padding(14)
         .frame(maxWidth: 400)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.05)))
+        .background(RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(Color.primary.opacity(0.05)))
         .padding(.top, 8)
     }
 }

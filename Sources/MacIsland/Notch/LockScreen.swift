@@ -294,7 +294,7 @@ private struct UpNextWidget: View {
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .modifier(LockGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous)))
+        .modifier(LockGlass(shape: RoundedRectangle(cornerRadius: Radius.card, style: .continuous)))
         .accessibilityElement(children: .combine)
     }
 
@@ -343,7 +343,7 @@ private struct LockNowPlaying: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                ArtworkView(image: media.artwork, size: 50, radius: 10)
+                ArtworkView(image: media.artwork, size: 50, radius: Radius.sm)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(track.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                     Text(track.artist).font(.system(size: 13)).foregroundStyle(Color.white.opacity(0.7)).lineLimit(1)
@@ -386,7 +386,7 @@ private struct LockNowPlaying: View {
             }
         }
         .padding(16)
-        .modifier(LockGlass(shape: RoundedRectangle(cornerRadius: 28, style: .continuous)))
+        .modifier(LockGlass(shape: RoundedRectangle(cornerRadius: Radius.sheet, style: .continuous)))
     }
 
     private func control(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
