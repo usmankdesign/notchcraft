@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Widgets on the Lock Screen: what's playing with its controls, battery, the next event and the weather.
+/// Widgets on the Lock Screen, drawn like iOS's: a row of accessory widgets (weather gauge, Up Next, the date)
+/// and the Now Playing card with its scrubber and controls.
 ///
 /// macOS doesn't let apps draw on the Lock Screen. Like Atoll, NotchNook and Alcove, MacIsland moves one
 /// small window into a SkyLight space that sits above the lock screen, using private window-server calls
@@ -69,7 +70,8 @@ final class LockScreenController {
             .environmentObject(services.system)
             .environmentObject(services.calendar)
             .environmentObject(services.weather)
-            .environmentObject(services.spectrum))
+            .environmentObject(services.spectrum)
+            .environmentObject(services.settings))
         widgetsPanel = widgets
 
         layout()
@@ -87,11 +89,11 @@ final class LockScreenController {
         let lockSize = CGSize(width: geometry.closedSize.width + NotchGeometry.closedTopRadius * 2 + 2 * 78, height: geometry.closedSize.height + 4)
         lockPanel?.setFrame(CGRect(x: screen.frame.midX - lockSize.width / 2, y: screen.frame.maxY - lockSize.height, width: lockSize.width, height: lockSize.height), display: true)
 
-        let size = CGSize(width: 460, height: 96)
+        let size = LockScreenWidgets.size
         let frame = screen.frame
         let y = services.settings.lockScreenWidgetsAtTop
-            ? frame.maxY - frame.height * 0.36 - size.height
-            : frame.minY + frame.height * 0.30
+            ? frame.maxY - frame.height * 0.33 - size.height
+            : frame.minY + frame.height * 0.16
         widgetsPanel?.setFrame(CGRect(x: frame.midX - size.width / 2, y: y, width: size.width, height: size.height), display: true)
     }
 
@@ -174,67 +176,229 @@ final class SkyLight {
     }
 }
 
+/// The Lock Screen, the iOS way: accessory widgets in a row, then the Now Playing card.
+/// White on frosted glass, no battery (macOS shows it already), and nothing when there's nothing to say.
 struct LockScreenWidgets: View {
+    static let size = CGSize(width: 372, height: 268)
+
     @EnvironmentObject private var media: MediaController
-    @EnvironmentObject private var system: SystemMonitor
     @EnvironmentObject private var calendar: CalendarService
     @EnvironmentObject private var weather: WeatherService
+    @EnvironmentObject private var settings: SettingsStore
 
     var body: some View {
-        HStack(spacing: 14) {
+        VStack(spacing: 14) {
+            HStack(spacing: 12) {
+                if let now = weather.current { WeatherGauge(now: now) }
+                UpNextWidget(event: nextEvent)
+                DateWidget()
+            }
+            .frame(height: 64)
             if let track = media.nowPlaying {
-                ArtworkView(image: media.artwork, size: 60, radius: 12)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(track.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    Text(track.artist).font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
-                    HStack(spacing: 18) {
-                        control("backward.fill") { media.previous() }
-                        control(track.isPlaying ? "pause.fill" : "play.fill", size: 18) { media.playPause() }
-                        control("forward.fill") { media.next() }
-                        EqualizerView(isPlaying: track.isPlaying, tint: .white.opacity(0.7), height: 12)
-                    }
-                    .padding(.top, 2)
-                }
-                Spacer(minLength: 4)
-            } else {
-                Image(systemName: "music.note").font(.system(size: 22)).foregroundStyle(.white.opacity(0.5))
-                Text("Nothing playing").font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.6))
-                Spacer(minLength: 4)
+                LockNowPlaying(track: track)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
-            VStack(alignment: .trailing, spacing: 5) {
-                if let battery = system.battery {
-                    Label("\(battery.level)%", systemImage: battery.isCharging ? "battery.100percent.bolt" : "battery.75percent")
-                }
-                if let now = weather.current {
-                    Label("\(Int(now.temperature.rounded()))°", systemImage: WeatherService.symbol(for: now.code))
-                }
-                if let next = calendar.events.first(where: { $0.end > Date() }) {
-                    Text(next.title).lineLimit(1).frame(maxWidth: 130, alignment: .trailing)
-                    Text(next.start.formatted(date: .omitted, time: .shortened)).foregroundStyle(.white.opacity(0.6))
-                }
-            }
-            .font(.system(size: 11, weight: .medium))
-            .labelStyle(.titleAndIcon)
         }
+        .frame(width: Self.size.width, height: Self.size.height, alignment: settings.lockScreenWidgetsAtTop ? .top : .bottom)
         .foregroundStyle(.white)
-        .padding(.horizontal, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.black.opacity(0.25)))
-        )
         .environment(\.colorScheme, .dark)
+        .animation(.spring(duration: 0.4, bounce: 0.2), value: media.nowPlaying?.title)
     }
 
-    private func control(_ symbol: String, size: CGFloat = 14, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: size, weight: .semibold)).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+    private var nextEvent: UpcomingEvent? {
+        calendar.events.first { $0.end > Date() && !$0.isAllDay } ?? calendar.events.first { $0.end > Date() }
     }
 }
 
+/// The frosted look of every Lock Screen piece: a light blur, a faint tint, a hairline edge.
+private struct LockGlass<S: InsettableShape>: ViewModifier {
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content
+            .background(shape.fill(.ultraThinMaterial))
+            .background(shape.fill(Color.white.opacity(0.06)))
+            .overlay(shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5))
+            .clipShape(shape)
+    }
+}
+
+/// A circular weather gauge like iOS's: the temperature in the middle, the day's low to high around it.
+private struct WeatherGauge: View {
+    let now: WeatherService.Current
+
+    var body: some View {
+        let span = max(1, now.high - now.low)
+        let value = min(1, max(0, (now.temperature - now.low) / span))
+        ZStack {
+            Circle()
+                .trim(from: 0.12, to: 0.88)
+                .stroke(Color.white.opacity(0.25), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(90))
+            Circle()
+                .trim(from: 0.12, to: 0.12 + 0.76 * value)
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(90))
+            VStack(spacing: 0) {
+                Image(systemName: WeatherService.symbol(for: now.code))
+                    .font(.system(size: 11, weight: .semibold))
+                    .symbolRenderingMode(.hierarchical)
+                Text("\(Int(now.temperature.rounded()))°")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+            }
+            HStack {
+                Text("\(Int(now.low.rounded()))")
+                Spacer()
+                Text("\(Int(now.high.rounded()))")
+            }
+            .font(.system(size: 8.5, weight: .semibold, design: .rounded))
+            .foregroundStyle(Color.white.opacity(0.7))
+            .padding(.horizontal, 9)
+            .offset(y: 21)
+        }
+        .padding(5)
+        .frame(width: 64, height: 64)
+        .modifier(LockGlass(shape: Circle()))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(Int(now.temperature.rounded())) degrees, \(WeatherService.describe(now.code)), low \(Int(now.low.rounded())), high \(Int(now.high.rounded()))")
+    }
+}
+
+/// The next event, like iOS's rectangular Calendar widget.
+private struct UpNextWidget: View {
+    let event: UpcomingEvent?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Image(systemName: "calendar").font(.system(size: 10, weight: .bold))
+                Text(caption).font(.system(size: 10.5, weight: .bold))
+            }
+            .foregroundStyle(Color.white.opacity(0.75))
+            if let event {
+                Text(event.title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .lineLimit(1)
+                Text(time(for: event))
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.75))
+                    .lineLimit(1)
+            } else {
+                Text("No more events")
+                    .font(.system(size: 14, weight: .semibold))
+                Text("Enjoy the rest of your day")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.75))
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .modifier(LockGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous)))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var caption: String {
+        guard let event else { return "UP NEXT" }
+        if event.start <= Date() { return "NOW" }
+        if Calendar.current.isDateInToday(event.start) { return "UP NEXT" }
+        if Calendar.current.isDateInTomorrow(event.start) { return "TOMORROW" }
+        return event.start.formatted(.dateTime.weekday(.abbreviated)).uppercased()
+    }
+
+    private func time(for event: UpcomingEvent) -> String {
+        if event.isAllDay { return "All day" }
+        let minutes = Int(event.start.timeIntervalSinceNow / 60)
+        if event.start > Date(), minutes < 60 { return "in \(max(1, minutes)) min" }
+        let start = event.start.formatted(date: .omitted, time: .shortened)
+        let end = event.end.formatted(date: .omitted, time: .shortened)
+        return "\(start) – \(end)"
+    }
+}
+
+/// The day and date in a circle, like the Calendar app's circular widget.
+private struct DateWidget: View {
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            VStack(spacing: -1) {
+                Text(context.date.formatted(.dateTime.weekday(.abbreviated)).uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Theme.red)
+                Text(context.date.formatted(.dateTime.day()))
+                    .font(.system(size: 22, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+            }
+            .frame(width: 64, height: 64)
+            .modifier(LockGlass(shape: Circle()))
+        }
+    }
+}
+
+/// The Now Playing card, as on the iPhone's Lock Screen: artwork and song, a scrubber with the
+/// time gone and left, and the three controls.
+private struct LockNowPlaying: View {
+    let track: NowPlaying
+    @EnvironmentObject private var media: MediaController
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                ArtworkView(image: media.artwork, size: 50, radius: 10)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(track.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
+                    Text(track.artist).font(.system(size: 13)).foregroundStyle(Color.white.opacity(0.7)).lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                EqualizerView(isPlaying: track.isPlaying, tint: Color.white.opacity(0.85), height: 14, bars: 4)
+                    .frame(width: 22)
+            }
+            TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                let position = media.position(at: context.date)
+                let duration = max(1, track.duration)
+                VStack(spacing: 5) {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.25))
+                            Capsule().fill(Color.white.opacity(0.9))
+                                .frame(width: max(5, proxy.size.width * min(1, position / duration)))
+                        }
+                    }
+                    .frame(height: 5)
+                    HStack {
+                        Text(formatClock(position))
+                        Spacer()
+                        Text("-" + formatClock(max(0, duration - position)))
+                    }
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.white.opacity(0.6))
+                }
+            }
+            HStack {
+                Spacer()
+                control("backward.fill", size: 22) { media.previous() }
+                Spacer()
+                control(track.isPlaying ? "pause.fill" : "play.fill", size: 30) { media.playPause() }
+                    .contentTransition(.symbolEffect(.replace))
+                Spacer()
+                control("forward.fill", size: 22) { media.next() }
+                Spacer()
+            }
+        }
+        .padding(16)
+        .modifier(LockGlass(shape: RoundedRectangle(cornerRadius: 28, style: .continuous)))
+    }
+
+    private func control(_ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size, weight: .semibold))
+                .frame(width: 48, height: 36)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+    }
+}
 
 @MainActor
 final class LockState: ObservableObject {
