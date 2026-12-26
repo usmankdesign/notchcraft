@@ -168,14 +168,14 @@ struct NotchShape: Shape {
         let bottom = min(bottomRadius, body.height / 2, body.width / 2)
         // The bottom corners are Apple's own continuous curve (the squircle of app icons and iPhone
         // corners), drawn by SwiftUI itself rather than approximated.
-        var path = UnevenRoundedRectangle(
+        let path = UnevenRoundedRectangle(
             topLeadingRadius: 0, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom, topTrailingRadius: 0,
             style: .continuous
         ).path(in: body)
         guard top > 0 else { return path }
         // The shoulders flow out into the top edge with a true arc, like the display's own corners.
-        // Each reaches half a point into the body, so no seam shows where they meet.
-        let overlap: CGFloat = 0.5
+        // They're joined to the body as one outline (a union), so no seam or hairline shows where they meet.
+        let overlap: CGFloat = 1
         var left = Path()
         left.move(to: CGPoint(x: rect.minX, y: rect.minY))
         left.addArc(tangent1End: CGPoint(x: rect.minX + top, y: rect.minY),
@@ -190,9 +190,7 @@ struct NotchShape: Shape {
         right.addLine(to: CGPoint(x: rect.maxX - top - overlap, y: rect.minY + top))
         right.addLine(to: CGPoint(x: rect.maxX - top - overlap, y: rect.minY))
         right.closeSubpath()
-        path.addPath(left)
-        path.addPath(right)
-        return path
+        return path.union(left).union(right)
     }
 }
 
